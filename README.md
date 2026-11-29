@@ -22,6 +22,7 @@ What a new Mac gets, each cloned into `~/gits/<repo>`:
 | [Audio Debugger](https://github.com/idvorkin/audio-debugger)          | see and hear how a mic sounds, 20 s replay       | `just install`                                                                          |
 | [LCD Timer](https://github.com/idvorkin/lcd-timer)                    | countdown that looks like a gym's LED clock      | `just install`                                                                          |
 | [Magic Monitor](https://github.com/idvorkin/magic-monitor-native)     | camera practice mirror with instant replay       | `just install`                                                                          |
+| [Hand Control](https://github.com/idvorkin/hand-control)              | hands in the air drive the Mac                   | `just install`; its gesture map is `config/hand-control/control.txt`, linked in         |
 | [omnifocus_cli](https://github.com/idvorkin/omnifocus_cli)            | OmniFocus from the command line                  | `just global-install`                                                                   |
 
 `just install` copies the app into `/Applications`; `just live-install` links it to the checkout's build instead,

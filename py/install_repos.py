@@ -77,6 +77,16 @@ ln -s "$PWD" "$prefs"
 open -b com.runningwithcrayons.Alfred
 """
 
+# Link Hand Control's gesture map to the one in settings, backing up whatever was there. The app reads it on arming.
+HAND_CONTROL_LINK_MAP = """
+map="$HOME/Library/Application Support/HandControl/control.txt"
+src="$HOME/settings/config/hand-control/control.txt"
+[ "$(readlink "$map")" = "$src" ] && exit 0
+mkdir -p "$(dirname "$map")"
+if [ -e "$map" ] || [ -L "$map" ]; then mv -n "$map" "$map.backup-$(date +%Y%m%d-%H%M%S)"; fi
+ln -s "$src" "$map"
+"""
+
 # fmt: off
 # iOS/watch apps are clone and update only: a device build needs the signing lock and an unlocked phone (just iphone).
 REPOS: list[Repo] = [
@@ -107,6 +117,10 @@ REPOS: list[Repo] = [
          marker="/Applications/IgSnap.app"),
     Repo(name="magic-monitor-native", kind="mac", about="camera practice mirror with instant replay",
          install=["just install"], marker="/Applications/Magic Monitor.app"),
+    # Its gesture map lives in settings, so every Mac gets the same buttons (y, Wispr and the pick need alfred first)
+    Repo(name="hand-control", kind="mac", about="hands in the air drive the Mac: pinches, swipes, window picks",
+         install=["just install", HAND_CONTROL_LINK_MAP], marker="/Applications/Hand Control.app",
+         note="Hand Control: grant Camera on first run, and Accessibility when you first arm control (C)"),
     Repo(name="lcd-timer", kind="mac", about="countdown that looks like a gym's LED clock",
          install=["just install"], marker="/Applications/LCD Timer.app"),
     Repo(name="audio-debugger", kind="mac", about="see and hear how a mic sounds, with 20 s replay (also iPhone)",
