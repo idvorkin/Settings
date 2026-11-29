@@ -1,0 +1,45 @@
+# Hand Control: what each gesture does while control is armed.
+# Arm or disarm: C in the app, or ctrl+opt+cmd+C from any app. Escape in the app disarms.
+# Buttons: L2-L5, R2-R5 (2 index, 3 middle, 4 ring, 5 pinky; the thumb touches the finger).
+# Actions: click, right-click, double-click, drag (held while the pinch is held), key <combo>, none.
+# Keys: cmd ctrl opt shift + a letter, digit, punctuation, or escape return tab space delete
+#   left right up down home end pageup pagedown f1-f12. For example: key cmd+shift+]
+# Read again each time control is armed.
+
+R2 = run ~/settings/mac/wispr_hands_free.sh
+R3 = key return
+R4 = key cmd+]
+R5 = key escape
+# Symmetric (Igor 2026-11-29): a fist on either hand, the other hand's fingers mean the same.
+L2 = run ~/settings/mac/wispr_hands_free.sh
+L3 = key return
+L4 = key cmd+]
+L5 = key escape
+
+# Two fingers out (index and middle), moved: scroll this many lines a step.
+scroll = on
+scroll.lines = 3
+
+# Four fingers out, swept sideways: yabai's Spaces, as on a trackpad (the screens follow the hand).
+# run <command> runs in your login shell; it never runs in a dry run.
+swipe.left = run y seast
+swipe.right = run y swest
+
+# With a fist held, 1-4 fingers up (from the index) on the other hand, held still half a second: select window N
+# (the numbers y n shows).
+count = run y {n} focus
+# Skip a count with no numbered window behind it (y n writes this list).
+count.windows = ~/.cache/y/window_numbers.json
+
+# An open hand (all five out, thumb too) held still for 2 s: show the window numbers, then pick one with 1-5
+# fingers (no fist needed for the pick, within 10 s).
+open = run y n -s 10
+# Seconds the open hand is held (0.5-5); read on arming. just score open shows the stray opens at each.
+open.hold = 1
+
+# Gestures act only while either hand is held in a fist. clutch = off lets every gesture act while armed.
+clutch = fist
+
+# Each pinch held sets the Karabiner-Elements variable hc_button ("R3"; "" when let go), for rules like
+# variable_if hc_button R3.
+karabiner = on
