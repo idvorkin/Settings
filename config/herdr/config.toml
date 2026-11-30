@@ -161,3 +161,7 @@ claude = [
   ["state_icon", "workspace", "tab"],
   ["terminal_title_stripped"],
 ]
+
+[theme]
+name = "catppuccin"
+auto_switch = false
