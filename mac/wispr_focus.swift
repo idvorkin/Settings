@@ -1,4 +1,4 @@
-// What mac/wispr_hands_free.sh needs to know about the front app, in a few ms
+// What mac/wispr_hands_free.py needs to know about the front app, in a few ms
 // rather than System Events' ~250 ms:
 //
 //   <bundle id>|<focused element role>|<focused window subrole>
