@@ -6,8 +6,8 @@
 # If Wispr stops on its own (silence timeout, Esc), the state goes stale and
 # the next click sends a harmless stop; the click after that starts again.
 #
-# On the home laptop, a start with a text field focused just passes through to
-# Wispr. With nothing to type into, the click captures what is in front (Edge's
+# On a Mac whose Alfred has the Agent Send workflow, a start with a text field
+# focused just passes through to Wispr. With nothing to type into, the click captures what is in front (Edge's
 # page, or which window to screenshot) and opens mac/wispr_dialog.js for the
 # dictation, set to send it to Larry with that. Sending goes through the Alfred
 # Agent Send workflow's agent.py, as `w l p` (page) or `w l ssa` (window) does.
@@ -100,8 +100,8 @@ current_space() {
 
 # Why to pass straight through to Wispr, or nothing when the dialog should open.
 skip_reason() {
-	if [ "$(scutil --get LocalHostName 2>/dev/null)" != "ig-mbp-home" ]; then
-		echo "not the home laptop"
+	if ! agent_send_plist >/dev/null; then
+		echo "no Agent Send workflow in Alfred"
 		return
 	fi
 	if pgrep -f 'ux.py center' >/dev/null; then
@@ -122,9 +122,15 @@ skip_reason() {
 	esac
 }
 
+# The Agent Send workflow's info.plist; fails when Alfred doesn't have it.
+agent_send_plist() {
+	grep -l "com.idvorkin.agent-send" \
+		"$HOME/Library/Application Support/Alfred/Alfred.alfredpreferences/workflows"/*/info.plist 2>/dev/null |
+		head -1 | grep .
+}
+
 agent_send_dir() {
-	dirname "$(grep -l "com.idvorkin.agent-send" \
-		"$HOME/Library/Application Support/Alfred/Alfred.alfredpreferences/workflows"/*/info.plist | head -1)"
+	dirname "$(agent_send_plist)"
 }
 
 # Edge's page as Agent Send's `l p` item arg, written to $1 at click time.
