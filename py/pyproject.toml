@@ -29,7 +29,7 @@ dependencies = [
 ]
 
 [tool.setuptools]
-py-modules = ["a", "y", "vim_python", "shorten", "tmux_helper", "gmail_reader", "chop", "ai_clip", "ux", "running_servers", "rbv", "awake"]
+py-modules = ["a", "y", "vim_python", "shorten", "tmux_helper", "gmail_reader", "chop", "ai_clip", "ux", "running_servers", "rbv", "awake", "airpods"]
 
 [project.scripts]
 y = "y:app"
@@ -44,6 +44,7 @@ ux = "ux:app"
 running-servers = "running_servers:app"
 rbv = "rbv:app"
 awake = "awake:cli"
+airpods = "airpods:app"
 
 [dependency-groups]
 dev = ["ruff"]

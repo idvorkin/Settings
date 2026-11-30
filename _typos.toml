@@ -8,6 +8,8 @@ pn = "pn"
 # vim abbreviation mappings (iab) — the "typo" IS the key, not a mistake
 ot = "ot"
 fo = "fo"
+# AirPods active noise cancellation mode name (py/airpods.py)
+anc = "anc"
 
 [default.extend-identifiers]
 tha = "tha"
