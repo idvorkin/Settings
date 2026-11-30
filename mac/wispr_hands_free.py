@@ -25,13 +25,18 @@ Send goes to Larry through the Agent Send workflow's agent.py, as `w l p`
 (page) or `w l ssa` (window) does, unless an executable ~/.config/wispr/send
 (or $WISPR_SEND_HOOK) is there to send somewhere else:
 
-    send name                                     prints who Send goes to
-    send run <message> <kind> <window id> <page>  sends; nonzero if it didn't
+    send name                                 prints who Send goes to
+    send capture <bundle id> <text focus>     at click time: JSON to take this click, or nothing
+    send run <message> <context>              sends; nonzero if it didn't
 
-<kind> is p (Edge's page, <page> is its JSON) or ssa (a screenshot of window
-<window id>); either of those may be empty. The hook is machine-local, so a
-destination that must stay out of this repo lives with its own code and is
-linked there.
+`capture` gets the front app and 1 if a text field has focus, else 0. Printing
+a JSON object with "attached" (what the dialog says goes with the text) takes
+the click: the dialog opens even over a text field, and that JSON comes back as
+<context>. Printing nothing leaves the click to this script, which captures
+Edge's page or the window to screenshot and sends <context> as
+{"kind": "p" | "ssa", "window": <id or "">, "page": <Agent Send's arg or null>}.
+The hook is machine-local, so a destination that must stay out of this repo
+lives with its own code and is linked there.
 
 Clicks are serialized by a lock, and a click within DEBOUNCE_MS of the last one
 is dropped, so a double click or a bouncing switch can't start two dictations
@@ -289,17 +294,39 @@ def agent_send_dir() -> Path | None:
     return None
 
 
-def skip_reason(focus_role: str, window_subrole: str) -> str:
-    """Why to pass straight through to Wispr, or "" when the dialog should open."""
-    if agent_send_dir() is None:
-        return "no Agent Send workflow in Alfred"
+def blocked_reason(window_subrole: str) -> str:
+    """Why nothing may open over what is in front, or ""."""
     if run(["pgrep", "-f", "ux.py center"]).returncode == 0:
         return "an Agent Send popup is up"
     if window_subrole in DIALOG_SUBROLES:
         return f"a dialog is on top ({window_subrole})"
+    return ""
+
+
+def skip_reason(focus_role: str) -> str:
+    """Why to pass straight through to Wispr when the hook didn't take the click, or ""."""
+    if not os.access(send_hook(), os.X_OK) and agent_send_dir() is None:
+        return "no Agent Send workflow in Alfred"
     if focus_role in TEXT_ROLES:
         return f"a text field has focus ({focus_role})"
     return ""
+
+
+def hook_capture(front_app: str, text_focused: bool) -> dict | None:
+    """The hook's JSON when it takes this click, else None."""
+    hook = send_hook()
+    if not os.access(hook, os.X_OK):
+        return None
+    out = run([str(hook), "capture", front_app, "1" if text_focused else "0"]).stdout
+    try:
+        captured = json.loads(out) if out.strip() else None
+    except ValueError:
+        log(f"capture: hook printed something that isn't JSON: {out[:200]!r}")
+        return None
+    if not isinstance(captured, dict) or not isinstance(captured.get("attached"), str):
+        return None
+    log(f"capture: hook took it ({captured['attached']})")
+    return captured
 
 
 def capture_page() -> dict | None:
@@ -370,17 +397,22 @@ def send_name() -> str:
     return "Larry"
 
 
-def send_dictation(message: str, kind: str, window_id: str, page: dict | None) -> bool:
+def send_dictation(message: str, context: dict) -> bool:
     """Send through the hook when there is one, else to Larry.
 
     A failed hook send leaves the text on the clipboard, so the dictation isn't lost.
     """
     hook = send_hook()
     if not os.access(hook, os.X_OK):
-        return send_to_larry(message, kind, window_id, page)
-    log(f"send: through {hook}, kind={kind} window={window_id}")
-    page_arg = json.dumps(page, separators=(",", ":")) if page else ""
-    code = run_logged([str(hook), "run", message, kind, window_id, page_arg])
+        return send_to_larry(
+            message,
+            context.get("kind", ""),
+            context.get("window", ""),
+            context.get("page"),
+        )
+    encoded = json.dumps(context, separators=(",", ":"))
+    log(f"send: through {hook}, context={encoded[:300]}")
+    code = run_logged([str(hook), "run", message, encoded])
     if code == 0:
         log("send: hook exited 0")
         return True
@@ -398,11 +430,12 @@ def parse_reply(reply: str) -> tuple[str, str]:
     return button, text.rstrip("\n")
 
 
-def dictate_into_dialog(kind: str, window_id: str, attached: str) -> None:
-    captured: dict[str, dict | None] = {}
+def dictate_into_dialog(context: dict, attached: str) -> None:
+    """Show the dialog and act on its button. `context` is what Send sends with;
+    Edge's page, when that is it, is captured meanwhile."""
     capture = None
-    if kind == "p":
-        capture = threading.Thread(target=lambda: captured.update(page=capture_page()))
+    if context.get("kind") == "p" and "page" not in context:
+        capture = threading.Thread(target=lambda: context.update(page=capture_page()))
         capture.start()
     # The dialog gets the state file: a key pressed while Wispr still listens
     # stops Wispr and waits for its text, rather than leaving it listening.
@@ -432,7 +465,7 @@ def dictate_into_dialog(kind: str, window_id: str, attached: str) -> None:
     if not text:
         return
     if button.startswith(SEND_PREFIX):
-        send_dictation(text, kind, window_id, captured.get("page"))
+        send_dictation(text, context)
     elif button == COPY:
         pbcopy(text)
 
@@ -488,12 +521,19 @@ def start() -> None:
         )
         return
     front_app, focus_role, window_subrole = front_state()
-    reason = skip_reason(focus_role, window_subrole)
+    reason = blocked_reason(window_subrole)
+    captured = None if reason else hook_capture(front_app, focus_role in TEXT_ROLES)
+    if not reason and not captured:
+        reason = skip_reason(focus_role)
     STATE.write_text("passthrough\n" if reason else "dialog\n")
     log(
         f"start: app={front_app} focus={focus_role} window={window_subrole} -> {reason or 'dialog'}"
     )
     if reason:
+        return
+    if captured:
+        release_click_lock()
+        in_background(lambda: dictate_into_dialog(captured, captured["attached"]))
         return
 
     window = front_window()
@@ -510,7 +550,9 @@ def start() -> None:
     log(f"capture: kind={kind} window={window_id} ({attached})")
     # After letting go of the click lock, so the next click is handled meanwhile.
     release_click_lock()
-    in_background(lambda: dictate_into_dialog(kind, window_id, attached))
+    in_background(
+        lambda: dictate_into_dialog({"kind": kind, "window": window_id}, attached)
+    )
 
 
 def click() -> None:
