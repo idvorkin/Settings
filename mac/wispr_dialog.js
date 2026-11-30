@@ -1,15 +1,15 @@
-// The dialog mac/wispr_hands_free.sh opens for dictation: a wide, short bar
+// The dialog mac/wispr_hands_free.py opens for dictation: a wide, short bar
 // like Alfred's, about three lines of text tall, with one small line under it
 // saying what goes with the text and which keys do what. No icon, no header,
 // no buttons. JXA rather than AppleScript's `display dialog`, which is small,
 // can't be laid out, and is slower to appear.
 //
-//   osascript -l JavaScript mac/wispr_dialog.js "<what goes with the text>" <click time in ms> [<state file>]
+//   osascript -l JavaScript mac/wispr_dialog.js "<what goes with the text>" <click time in ms> [<state file>] [<send to>]
 //
-// Prints the choice ("Send to Larry" or "Copy to Clipboard"), a newline, then
-// the text. Esc prints nothing.
+// Prints the choice ("Send to <send to>", Larry by default, or "Copy to
+// Clipboard"), a newline, then the text. Esc prints nothing.
 //
-//   Return         send to Larry
+//   Return         send
 //   Cmd-Return     copy to the clipboard
 //   Option-Return  a new line in the text
 //   Esc            cancel
@@ -25,7 +25,7 @@ ObjC.import("Cocoa");
 const SEND = 1000;
 const COPY = 1001;
 const CANCEL = 1002;
-const CHOICES = { [SEND]: "Send to Larry", [COPY]: "Copy to Clipboard" };
+const CHOICES = { [SEND]: "Send to Larry", [COPY]: "Copy to Clipboard" }; // run() renames SEND
 
 const WIDTH_SHARE = 0.5; // of the screen's visible width, like Alfred's bar
 const MAX_WIDTH = 1100;
@@ -237,7 +237,7 @@ function bar(attached) {
 		),
 	);
 	const hint = label(
-		"↩ Send to Larry    ⌘↩ Copy    ⌥↩ New line    esc Cancel",
+		`↩ ${CHOICES[SEND]}    ⌘↩ Copy    ⌥↩ New line    esc Cancel`,
 		$.NSMakeRect(split, 6, width - split - PAD - 2, 16),
 		$.NSTextAlignmentRight,
 	);
@@ -249,6 +249,7 @@ function run(argv) {
 	const attached = argv[0] || "";
 	const clickedAt = Number(argv[1]) || Date.now();
 	state.file = argv[2] || "";
+	if (argv[3]) CHOICES[SEND] = `Send to ${argv[3]}`;
 	const app = $.NSApplication.sharedApplication;
 	app.setActivationPolicy($.NSApplicationActivationPolicyAccessory);
 	state.keys = $.WisprDialogKeys.alloc.init;

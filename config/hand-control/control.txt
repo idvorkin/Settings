@@ -6,12 +6,12 @@
 #   left right up down home end pageup pagedown f1-f12. For example: key cmd+shift+]
 # Read again each time control is armed.
 
-R2 = run ~/settings/mac/wispr_hands_free.sh
+R2 = run ~/settings/mac/wispr_hands_free.py
 R3 = key return
 R4 = key cmd+]
 R5 = key escape
 # Symmetric (Igor 2026-11-29): a fist on either hand, the other hand's fingers mean the same.
-L2 = run ~/settings/mac/wispr_hands_free.sh
+L2 = run ~/settings/mac/wispr_hands_free.py
 L3 = key return
 L4 = key cmd+]
 L5 = key escape

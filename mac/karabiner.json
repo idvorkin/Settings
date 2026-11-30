@@ -4,7 +4,7 @@
 			"complex_modifications": {
 				"rules": [
 					{
-						"description": "D06 Pro mouse (Bluetooth 9354/257 or its 2.4G TK receiver 9354/1025): click toggles Wispr Flow hands-free via its start/stop URLs (mac/wispr_hands_free.sh), right to Enter, middle to left-click",
+						"description": "D06 Pro mouse (Bluetooth 9354/257 or its 2.4G TK receiver 9354/1025): click toggles Wispr Flow hands-free via its start/stop URLs (mac/wispr_hands_free.py), right to Enter, middle to left-click",
 						"manipulators": [
 							{
 								"conditions": [
@@ -21,7 +21,7 @@
 									"pointing_button": "button1"
 								},
 								"to": [
-									{ "shell_command": "$HOME/settings/mac/wispr_hands_free.sh" }
+									{ "shell_command": "$HOME/settings/mac/wispr_hands_free.py" }
 								],
 								"type": "basic"
 							},
@@ -62,7 +62,7 @@
 						]
 					},
 					{
-						"description": "RK keyboard (wired vendor 9610, or its 2.4G Compx receiver 9639/64112): M3 sends Right-Ctrl+PageDown from its firmware; run the Wispr hands-free toggle instead (mac/wispr_hands_free.sh)",
+						"description": "RK keyboard (wired vendor 9610, or its 2.4G Compx receiver 9639/64112): M3 sends Right-Ctrl+PageDown from its firmware; run the Wispr hands-free toggle instead (mac/wispr_hands_free.py)",
 						"manipulators": [
 							{
 								"conditions": [
@@ -76,7 +76,7 @@
 									"modifiers": { "mandatory": ["right_control"] }
 								},
 								"to": [
-									{ "shell_command": "$HOME/settings/mac/wispr_hands_free.sh" }
+									{ "shell_command": "$HOME/settings/mac/wispr_hands_free.py" }
 								],
 								"type": "basic"
 							}
