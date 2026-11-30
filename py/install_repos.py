@@ -137,6 +137,7 @@ REPOS: list[Repo] = [
     # Python CLIs installed as editable uv tools, so edits in the checkout take effect
     Repo(name="nlp", about="NLP explorations and CLIs (editable uv tool)", install=["uv tool install --force --editable ."]),
     Repo(name="kludge-cli", about="remap Royal Kludge keyboard keys (editable uv tool)", install=["uv tool install --force --editable ."]),
+    Repo(name="s70-cli", about="control the SmallRig S70 mic: noise reduction, gain, EQ (editable uv tool)", install=["uv tool install --force --editable ."]),
     Repo(name="omnifocus_cli", about="OmniFocus from the command line (editable uv tool)", install=["uv tool install --force --editable ."]),
     Repo(name="tony_tesla", about="Tony the Tesla, deployed to modal (editable uv tool)", install=["uv tool install --force --editable ."]),
 ]
