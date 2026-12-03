@@ -83,6 +83,29 @@
 						]
 					},
 					{
+						"description": "Stouchi Bluetooth button pad (reports Apple's 1452/544): 1 toggles Wispr hands-free (mac/wispr_hands_free.py, like the D06 click), 2 to Enter, 4 to Escape; 3 not mapped yet",
+						"manipulators": [
+							{
+								"conditions": [{ "identifiers": [{ "vendor_id": 1452, "product_id": 544 }], "type": "device_if" }],
+								"from": { "key_code": "1", "modifiers": { "optional": ["any"] } },
+								"to": [{ "shell_command": "$HOME/settings/mac/wispr_hands_free.py" }],
+								"type": "basic"
+							},
+							{
+								"conditions": [{ "identifiers": [{ "vendor_id": 1452, "product_id": 544 }], "type": "device_if" }],
+								"from": { "key_code": "2", "modifiers": { "optional": ["any"] } },
+								"to": [{ "key_code": "return_or_enter" }],
+								"type": "basic"
+							},
+							{
+								"conditions": [{ "identifiers": [{ "vendor_id": 1452, "product_id": 544 }], "type": "device_if" }],
+								"from": { "key_code": "4", "modifiers": { "optional": ["any"] } },
+								"to": [{ "key_code": "escape" }],
+								"type": "basic"
+							}
+						]
+					},
+					{
 						"description": "Remap Capslock+Space to Command+Space in iTerm - post transform",
 						"manipulators": [
 							{
