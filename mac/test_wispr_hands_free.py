@@ -79,7 +79,7 @@ def test_send_name_falls_back_to_larry_when_the_hook_names_nobody(sandbox, monke
 # --- send_dictation ----------------------------------------------------------
 
 
-def test_send_dictation_hands_everything_to_the_hook(sandbox, monkeypatch):
+def test_send_dictation_hands_the_context_to_the_hook(sandbox, monkeypatch):
     out = sandbox["tmp"] / "argv"
     make_hook(
         sandbox["tmp"],
@@ -87,34 +87,58 @@ def test_send_dictation_hands_everything_to_the_hook(sandbox, monkeypatch):
         monkeypatch,
     )
     monkeypatch.setattr(whf, "send_to_larry", lambda *a: pytest.fail("went to Larry"))
+    context = {"kind": "p", "window": "", "page": PAGE}
 
-    assert whf.send_dictation("hello there", "p", "", PAGE)
+    assert whf.send_dictation("hello there", context)
 
-    run, message, kind, window, page = out.read_text().split("\n")[:5]
-    assert (run, message, kind, window) == ("run", "hello there", "p", "")
-    assert json.loads(page) == PAGE
-
-
-def test_send_dictation_passes_the_window_for_a_screenshot(sandbox, monkeypatch):
-    out = sandbox["tmp"] / "argv"
-    make_hook(
-        sandbox["tmp"], f'printf "%s|%s|%s|%s" "$2" "$3" "$4" "$5" > {out}', monkeypatch
-    )
-    assert whf.send_dictation("look", "ssa", "42", None)
-    assert out.read_text() == "look|ssa|42|"
+    run, message, sent = out.read_text().split("\n")[:3]
+    assert (run, message) == ("run", "hello there")
+    assert json.loads(sent) == context
 
 
 def test_a_failed_hook_send_leaves_the_text_on_the_clipboard(sandbox, monkeypatch):
     make_hook(sandbox["tmp"], "exit 3", monkeypatch)
-    assert not whf.send_dictation("keep me", "ssa", "42", None)
+    assert not whf.send_dictation("keep me", {"kind": "ssa", "window": "42"})
     assert sandbox["copied"] == ["keep me"]
 
 
 def test_send_dictation_goes_to_larry_without_a_hook(monkeypatch):
     calls = []
     monkeypatch.setattr(whf, "send_to_larry", lambda *a: calls.append(a) or True)
-    assert whf.send_dictation("hi", "ssa", "7", None)
+    assert whf.send_dictation("hi", {"kind": "ssa", "window": "7"})
     assert calls == [("hi", "ssa", "7", None)]
+
+
+# --- hook_capture ------------------------------------------------------------
+
+
+def test_capture_without_a_hook_is_none():
+    assert whf.hook_capture("com.example.app", False) is None
+
+
+def test_capture_passes_the_app_and_text_focus(sandbox, monkeypatch):
+    out = sandbox["tmp"] / "argv"
+    make_hook(sandbox["tmp"], f'echo "$1 $2 $3" > {out}', monkeypatch)
+    whf.hook_capture("com.example.chat", True)
+    assert out.read_text().strip() == "capture com.example.chat 1"
+
+
+def test_a_hook_takes_the_click_with_json_naming_what_goes(sandbox, monkeypatch):
+    make_hook(
+        sandbox["tmp"],
+        """echo '{"attached": "Chat: #general", "variables": {"x": "1"}}'""",
+        monkeypatch,
+    )
+    assert whf.hook_capture("com.example.chat", True) == {
+        "attached": "Chat: #general",
+        "variables": {"x": "1"},
+    }
+
+
+@pytest.mark.parametrize("printed", ["", "not json", "[1, 2]", '{"no": "attached"}'])
+def test_anything_else_leaves_the_click_alone(sandbox, monkeypatch, printed):
+    make_hook(sandbox["tmp"], f"printf '%s' '{printed}'", monkeypatch)
+    assert whf.hook_capture("com.example.app", False) is None
 
 
 # --- Larry -------------------------------------------------------------------
@@ -199,26 +223,26 @@ def fake_dialog(sandbox, monkeypatch):
 def test_the_dialog_says_who_it_sends_to(sandbox, monkeypatch, fake_dialog):
     make_hook(sandbox["tmp"], "echo Robin", monkeypatch)
     monkeypatch.setenv("FAKE_REPLY", "")
-    whf.dictate_into_dialog("ssa", "42", "screenshot of X")
+    whf.dictate_into_dialog({"kind": "ssa", "window": "42"}, "screenshot of X")
     assert (sandbox["tmp"] / "dialog-argv").read_text().split("\n")[-2] == "Robin"
 
 
 def test_a_send_button_sends(monkeypatch, fake_dialog):
     monkeypatch.setenv("FAKE_REPLY", "Send to Robin\\nhi there\\n")
-    whf.dictate_into_dialog("ssa", "42", "screenshot of X")
-    assert fake_dialog == [("hi there", "ssa", "42", None)]
+    whf.dictate_into_dialog({"kind": "ssa", "window": "42"}, "screenshot of X")
+    assert fake_dialog == [("hi there", {"kind": "ssa", "window": "42"})]
 
 
 def test_copy_copies_and_does_not_send(sandbox, monkeypatch, fake_dialog):
     monkeypatch.setenv("FAKE_REPLY", "Copy to Clipboard\\nhi\\n")
-    whf.dictate_into_dialog("ssa", "42", "screenshot of X")
+    whf.dictate_into_dialog({"kind": "ssa", "window": "42"}, "screenshot of X")
     assert fake_dialog == []
     assert sandbox["copied"] == ["hi"]
 
 
 def test_cancel_does_nothing(sandbox, monkeypatch, fake_dialog):
     monkeypatch.setenv("FAKE_REPLY", "")
-    whf.dictate_into_dialog("ssa", "42", "screenshot of X")
+    whf.dictate_into_dialog({"kind": "ssa", "window": "42"}, "screenshot of X")
     assert fake_dialog == [] and sandbox["copied"] == []
     assert not whf.DIALOG_LOCK.exists()
 
@@ -226,11 +250,19 @@ def test_cancel_does_nothing(sandbox, monkeypatch, fake_dialog):
 def test_a_page_send_carries_the_page_captured_meanwhile(monkeypatch, fake_dialog):
     monkeypatch.setattr(whf, "capture_page", lambda: PAGE)
     monkeypatch.setenv("FAKE_REPLY", "Send to Larry\\nabout this\\n")
-    whf.dictate_into_dialog("p", "", "Edge page: T")
-    assert fake_dialog == [("about this", "p", "", PAGE)]
+    whf.dictate_into_dialog({"kind": "p", "window": ""}, "Edge page: T")
+    assert fake_dialog == [("about this", {"kind": "p", "window": "", "page": PAGE})]
 
 
-# --- skip_reason -------------------------------------------------------------
+def test_a_hook_capture_is_sent_as_it_came(monkeypatch, fake_dialog):
+    monkeypatch.setattr(whf, "capture_page", lambda: pytest.fail("captured Edge"))
+    captured = {"attached": "Chat: #general", "variables": {"x": "1"}}
+    monkeypatch.setenv("FAKE_REPLY", "Send to Robin\\nabout this\\n")
+    whf.dictate_into_dialog(captured, captured["attached"])
+    assert fake_dialog == [("about this", captured)]
+
+
+# --- skip and block ----------------------------------------------------------
 
 
 @pytest.fixture
@@ -241,27 +273,86 @@ def agent_send(sandbox, monkeypatch):
     )
 
 
-def test_skip_without_agent_send(monkeypatch):
+def test_skip_without_agent_send_or_a_hook(monkeypatch):
     monkeypatch.setattr(whf, "agent_send_dir", lambda: None)
-    assert (
-        whf.skip_reason("none", "AXStandardWindow")
-        == "no Agent Send workflow in Alfred"
-    )
+    assert whf.skip_reason("none") == "no Agent Send workflow in Alfred"
+
+
+def test_a_hook_is_enough_without_agent_send(sandbox, monkeypatch):
+    monkeypatch.setattr(whf, "agent_send_dir", lambda: None)
+    make_hook(sandbox["tmp"], "exit 0", monkeypatch)
+    assert whf.skip_reason("none") == ""
 
 
 def test_skip_when_a_text_field_has_focus(agent_send):
-    assert (
-        whf.skip_reason("AXTextArea", "AXStandardWindow")
-        == "a text field has focus (AXTextArea)"
-    )
+    assert whf.skip_reason("AXTextArea") == "a text field has focus (AXTextArea)"
 
 
-def test_skip_when_a_dialog_is_on_top(agent_send):
-    assert whf.skip_reason("none", "AXDialog") == "a dialog is on top (AXDialog)"
+def test_blocked_when_a_dialog_is_on_top(agent_send):
+    assert whf.blocked_reason("AXDialog") == "a dialog is on top (AXDialog)"
 
 
 def test_no_skip_with_nothing_to_type_into(agent_send):
-    assert whf.skip_reason("AXGroup", "AXStandardWindow") == ""
+    assert whf.skip_reason("AXGroup") == ""
+    assert whf.blocked_reason("AXStandardWindow") == ""
+
+
+# --- start -------------------------------------------------------------------
+
+
+@pytest.fixture
+def starting(sandbox, monkeypatch, agent_send):
+    """start() with Wispr, yabai and the fork faked; returns what went to the background."""
+    monkeypatch.setattr(whf, "open_url", lambda url, wait=True: None)
+    monkeypatch.setattr(
+        whf, "front_window", lambda: {"id": 9, "app": "App", "title": "T"}
+    )
+    background = []
+    monkeypatch.setattr(whf, "in_background", background.append)
+    monkeypatch.setattr(whf, "dictate_into_dialog", lambda *a: a)
+    return background
+
+
+def front(monkeypatch, app, focus):
+    monkeypatch.setattr(whf, "front_state", lambda: (app, focus, "AXStandardWindow"))
+
+
+def test_a_hook_that_takes_the_click_opens_the_dialog_over_a_text_field(
+    sandbox, monkeypatch, starting
+):
+    front(monkeypatch, "com.example.chat", "AXTextArea")
+    monkeypatch.setattr(
+        whf, "hook_capture", lambda app, text: {"attached": f"{app} {text}"}
+    )
+    whf.start()
+    assert whf.STATE.read_text().strip() == "dialog"
+    (work,) = starting
+    assert work() == ({"attached": "com.example.chat True"}, "com.example.chat True")
+
+
+def test_a_text_field_passes_through_when_the_hook_leaves_it(monkeypatch, starting):
+    front(monkeypatch, "com.example.term", "AXTextArea")
+    monkeypatch.setattr(whf, "hook_capture", lambda app, text: None)
+    whf.start()
+    assert whf.STATE.read_text().strip() == "passthrough"
+    assert starting == []
+
+
+def test_without_a_hook_capture_it_screenshots_the_window(monkeypatch, starting):
+    front(monkeypatch, "com.example.app", "AXGroup")
+    monkeypatch.setattr(whf, "hook_capture", lambda app, text: None)
+    whf.start()
+    (work,) = starting
+    assert work() == ({"kind": "ssa", "window": "9"}, "screenshot of App: T")
+
+
+def test_a_dialog_on_top_is_never_covered_even_by_the_hook(monkeypatch, starting):
+    monkeypatch.setattr(
+        whf, "front_state", lambda: ("com.example.chat", "AXTextArea", "AXDialog")
+    )
+    monkeypatch.setattr(whf, "hook_capture", lambda *a: pytest.fail("asked the hook"))
+    whf.start()
+    assert whf.STATE.read_text().strip() == "passthrough"
 
 
 # --- the click lock ----------------------------------------------------------
