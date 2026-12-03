@@ -73,6 +73,9 @@ CLICK_LOCK = (
 )  # a directory: mkdir is the atomic test-and-set
 LAST_CLICK = CACHE / "wispr-hands-free-last-click"  # ms of the last click handled
 FOCUS_HELPER = CACHE / "wispr_focus"
+NO_ACCESSIBILITY = 2  # the helper's exit when the app that ran us lacks Accessibility
+AX_WARNED = CACHE / "wispr-hands-free-ax-warned"  # touched when Igor was last told
+AX_WARN_EVERY_S = 24 * 60 * 60
 LOG_FILE = HOME / "Library" / "Logs" / "wispr-hands-free.log"
 ALFRED_WORKFLOWS = (
     HOME
@@ -170,6 +173,22 @@ def open_url(url: str, wait: bool = True) -> None:
 # --- what is in front --------------------------------------------------------
 
 
+def warn_no_accessibility() -> None:
+    """Tell Igor, at most once a day, that toggles are slow until he grants Accessibility.
+
+    macOS checks the app that launched us (Karabiner or Hand Control), not the helper.
+    """
+    if AX_WARNED.exists() and time.time() - AX_WARNED.stat().st_mtime < AX_WARN_EVERY_S:
+        return
+    AX_WARNED.touch()
+    log("no Accessibility access; told Igor")
+    notify(
+        "No Accessibility access, so each toggle is ~250 ms slower. Allow the app that "
+        "runs it (Karabiner-Elements or Hand Control) in System Settings › Privacy & "
+        "Security › Accessibility."
+    )
+
+
 def front_state() -> tuple[str, str, str]:
     """(bundle id, focused element role, focused window subrole) of the front app.
 
@@ -187,6 +206,8 @@ def front_state() -> tuple[str, str, str]:
     ):
         log(f"built {FOCUS_HELPER}")
     result = run([str(FOCUS_HELPER)])
+    if result.returncode == NO_ACCESSIBILITY:
+        warn_no_accessibility()
     if result.returncode != 0:
         log(
             f"focus helper failed (exit {result.returncode}, reason above if it gave one); asking System Events"

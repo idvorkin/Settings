@@ -372,5 +372,52 @@ def test_a_stale_click_lock_is_taken_over():
     assert whf.take_click_lock()
 
 
+# --- the Accessibility warning ----------------------------------------------
+
+
+@pytest.fixture
+def focus_helper(sandbox, monkeypatch):
+    """A built helper that exits with `code`; System Events answers the fallback."""
+    helper = sandbox["tmp"] / "wispr_focus"
+    helper.write_text("")
+    os.utime(helper, (time.time() + 60, time.time() + 60))  # newer than the source
+    monkeypatch.setattr(whf, "FOCUS_HELPER", helper)
+    monkeypatch.setattr(whf, "AX_WARNED", sandbox["tmp"] / "ax-warned")
+
+    def answer(code: int) -> None:
+        def run(cmd, *args, **kwargs):
+            if cmd[0] == str(helper):
+                return whf.subprocess.CompletedProcess(cmd, code, "", "")
+            return whf.subprocess.CompletedProcess(cmd, 0, "app|AXTextField|none", "")
+
+        monkeypatch.setattr(whf, "run", run)
+
+    return answer
+
+
+def test_no_accessibility_tells_igor_and_still_answers(sandbox, focus_helper):
+    focus_helper(whf.NO_ACCESSIBILITY)
+    assert whf.front_state() == ("app", "AXTextField", "none")
+    assert len(sandbox["notified"]) == 1
+    assert "Accessibility" in sandbox["notified"][0]
+
+
+def test_no_accessibility_tells_igor_once_a_day(sandbox, focus_helper):
+    focus_helper(whf.NO_ACCESSIBILITY)
+    whf.front_state()
+    whf.front_state()
+    assert len(sandbox["notified"]) == 1
+    day_ago = time.time() - whf.AX_WARN_EVERY_S - 1
+    os.utime(whf.AX_WARNED, (day_ago, day_ago))
+    whf.front_state()
+    assert len(sandbox["notified"]) == 2
+
+
+def test_other_helper_failures_say_nothing(sandbox, focus_helper):
+    focus_helper(1)
+    whf.front_state()
+    assert sandbox["notified"] == []
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-v"]))
