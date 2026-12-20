@@ -67,7 +67,10 @@
 							{
 								"conditions": [
 									{
-										"identifiers": [{ "vendor_id": 9610 }, { "vendor_id": 9639, "product_id": 64112 }],
+										"identifiers": [
+											{ "vendor_id": 9610 },
+											{ "vendor_id": 9639, "product_id": 64112 }
+										],
 										"type": "device_if"
 									}
 								],
@@ -86,20 +89,46 @@
 						"description": "Stouchi Bluetooth button pad (reports Apple's 1452/544): 1 toggles Wispr hands-free (mac/wispr_hands_free.py, like the D06 click), 2 to Enter, 4 to Escape; 3 not mapped yet",
 						"manipulators": [
 							{
-								"conditions": [{ "identifiers": [{ "vendor_id": 1452, "product_id": 544 }], "type": "device_if" }],
-								"from": { "key_code": "1", "modifiers": { "optional": ["any"] } },
-								"to": [{ "shell_command": "$HOME/settings/mac/wispr_hands_free.py" }],
+								"conditions": [
+									{
+										"identifiers": [{ "vendor_id": 1452, "product_id": 544 }],
+										"type": "device_if"
+									}
+								],
+								"from": {
+									"key_code": "1",
+									"modifiers": { "optional": ["any"] }
+								},
+								"to": [
+									{ "shell_command": "$HOME/settings/mac/wispr_hands_free.py" }
+								],
 								"type": "basic"
 							},
 							{
-								"conditions": [{ "identifiers": [{ "vendor_id": 1452, "product_id": 544 }], "type": "device_if" }],
-								"from": { "key_code": "2", "modifiers": { "optional": ["any"] } },
+								"conditions": [
+									{
+										"identifiers": [{ "vendor_id": 1452, "product_id": 544 }],
+										"type": "device_if"
+									}
+								],
+								"from": {
+									"key_code": "2",
+									"modifiers": { "optional": ["any"] }
+								},
 								"to": [{ "key_code": "return_or_enter" }],
 								"type": "basic"
 							},
 							{
-								"conditions": [{ "identifiers": [{ "vendor_id": 1452, "product_id": 544 }], "type": "device_if" }],
-								"from": { "key_code": "4", "modifiers": { "optional": ["any"] } },
+								"conditions": [
+									{
+										"identifiers": [{ "vendor_id": 1452, "product_id": 544 }],
+										"type": "device_if"
+									}
+								],
+								"from": {
+									"key_code": "4",
+									"modifiers": { "optional": ["any"] }
+								},
 								"to": [{ "key_code": "escape" }],
 								"type": "basic"
 							}
@@ -113,7 +142,8 @@
 									{
 										"bundle_identifiers": [
 											"^com\\.googlecode\\.iterm2$",
-											"^com\\.mitchellh\\.ghostty$"
+											"^com\\.mitchellh\\.ghostty$",
+											"^com\\.superlogical\\.rex$"
 										],
 										"type": "frontmost_application_if"
 									}
@@ -146,6 +176,7 @@
 											"^net\\.kovidgoyal\\.kitty$",
 											"^com\\.github\\.wez\\.wezterm$",
 											"^com\\.mitchellh\\.ghostty$",
+											"^com\\.superlogical\\.rex$",
 											"^com\\.anthropic\\.claudefordesktop$",
 											"^com\\.openai\\.chat$"
 										],
@@ -387,7 +418,8 @@
 											"^io\\.alacritty$",
 											"^net\\.kovidgoyal\\.kitty$",
 											"^com\\.github\\.wez\\.wezterm$",
-											"^com\\.mitchellh\\.ghostty$"
+											"^com\\.mitchellh\\.ghostty$",
+											"^com\\.superlogical\\.rex$"
 										],
 										"type": "frontmost_application_if"
 									}
@@ -454,7 +486,8 @@
 											"^io\\.alacritty$",
 											"^net\\.kovidgoyal\\.kitty$",
 											"^com\\.github\\.wez\\.wezterm$",
-											"^com\\.mitchellh\\.ghostty$"
+											"^com\\.mitchellh\\.ghostty$",
+											"^com\\.superlogical\\.rex$"
 										],
 										"type": "frontmost_application_unless"
 									}
@@ -501,7 +534,8 @@
 											"^co\\.zeit\\.hyper$",
 											"^io\\.alacritty$",
 											"^net\\.kovidgoyal\\.kitty$",
-											"^com\\.mitchellh\\.ghostty$"
+											"^com\\.mitchellh\\.ghostty$",
+											"^com\\.superlogical\\.rex$"
 										],
 										"type": "frontmost_application_unless"
 									}
@@ -554,7 +588,8 @@
 											"^co\\.zeit\\.hyper$",
 											"^io\\.alacritty$",
 											"^net\\.kovidgoyal\\.kitty$",
-											"^com\\.mitchellh\\.ghostty$"
+											"^com\\.mitchellh\\.ghostty$",
+											"^com\\.superlogical\\.rex$"
 										],
 										"type": "frontmost_application_unless"
 									}
@@ -607,7 +642,8 @@
 											"^co\\.zeit\\.hyper$",
 											"^io\\.alacritty$",
 											"^net\\.kovidgoyal\\.kitty$",
-											"^com\\.mitchellh\\.ghostty$"
+											"^com\\.mitchellh\\.ghostty$",
+											"^com\\.superlogical\\.rex$"
 										],
 										"type": "frontmost_application_unless"
 									}
@@ -665,7 +701,8 @@
 											"^co\\.zeit\\.hyper$",
 											"^io\\.alacritty$",
 											"^net\\.kovidgoyal\\.kitty$",
-											"^com\\.mitchellh\\.ghostty$"
+											"^com\\.mitchellh\\.ghostty$",
+											"^com\\.superlogical\\.rex$"
 										],
 										"type": "frontmost_application_unless"
 									}
@@ -718,7 +755,8 @@
 											"^co\\.zeit\\.hyper$",
 											"^io\\.alacritty$",
 											"^net\\.kovidgoyal\\.kitty$",
-											"^com\\.mitchellh\\.ghostty$"
+											"^com\\.mitchellh\\.ghostty$",
+											"^com\\.superlogical\\.rex$"
 										],
 										"type": "frontmost_application_unless"
 									}
@@ -771,7 +809,8 @@
 											"^co\\.zeit\\.hyper$",
 											"^io\\.alacritty$",
 											"^net\\.kovidgoyal\\.kitty$",
-											"^com\\.mitchellh\\.ghostty$"
+											"^com\\.mitchellh\\.ghostty$",
+											"^com\\.superlogical\\.rex$"
 										],
 										"type": "frontmost_application_unless"
 									}
@@ -824,7 +863,8 @@
 											"^co\\.zeit\\.hyper$",
 											"^io\\.alacritty$",
 											"^net\\.kovidgoyal\\.kitty$",
-											"^com\\.mitchellh\\.ghostty$"
+											"^com\\.mitchellh\\.ghostty$",
+											"^com\\.superlogical\\.rex$"
 										],
 										"type": "frontmost_application_unless"
 									}
@@ -882,7 +922,8 @@
 											"^co\\.zeit\\.hyper$",
 											"^io\\.alacritty$",
 											"^net\\.kovidgoyal\\.kitty$",
-											"^com\\.mitchellh\\.ghostty$"
+											"^com\\.mitchellh\\.ghostty$",
+											"^com\\.superlogical\\.rex$"
 										],
 										"type": "frontmost_application_unless"
 									}
@@ -1204,7 +1245,8 @@
 											"^co\\.zeit\\.hyper$",
 											"^io\\.alacritty$",
 											"^net\\.kovidgoyal\\.kitty$",
-											"^com\\.mitchellh\\.ghostty$"
+											"^com\\.mitchellh\\.ghostty$",
+											"^com\\.superlogical\\.rex$"
 										],
 										"type": "frontmost_application_unless"
 									}
@@ -1317,6 +1359,7 @@
 											"^io\\.alacritty$",
 											"^net\\.kovidgoyal\\.kitty$",
 											"^com\\.mitchellh\\.ghostty$",
+											"^com\\.superlogical\\.rex$",
 											"^org\\.mozilla\\.firefox$",
 											"^com\\.microsoft\\.Edge",
 											"^com\\.google\\.Chrome$",
@@ -1397,6 +1440,7 @@
 											"^io\\.alacritty$",
 											"^net\\.kovidgoyal\\.kitty$",
 											"^com\\.mitchellh\\.ghostty$",
+											"^com\\.superlogical\\.rex$",
 											"^cz\\.or\\.repo\\.git-gui$",
 											"^com\\.jetbrains\\."
 										],
@@ -1452,6 +1496,7 @@
 											"^io\\.alacritty$",
 											"^net\\.kovidgoyal\\.kitty$",
 											"^com\\.mitchellh\\.ghostty$",
+											"^com\\.superlogical\\.rex$",
 											"^org\\.mozilla\\.firefox$",
 											"^com\\.microsoft\\.Edge",
 											"^com\\.google\\.Chrome$",
@@ -1532,6 +1577,7 @@
 											"^io\\.alacritty$",
 											"^net\\.kovidgoyal\\.kitty$",
 											"^com\\.mitchellh\\.ghostty$",
+											"^com\\.superlogical\\.rex$",
 											"^cz\\.or\\.repo\\.git-gui$",
 											"^com\\.jetbrains\\."
 										],
@@ -1612,7 +1658,8 @@
 											"^co\\.zeit\\.hyper$",
 											"^io\\.alacritty$",
 											"^net\\.kovidgoyal\\.kitty$",
-											"^com\\.mitchellh\\.ghostty$"
+											"^com\\.mitchellh\\.ghostty$",
+											"^com\\.superlogical\\.rex$"
 										],
 										"type": "frontmost_application_unless"
 									}
@@ -1665,7 +1712,8 @@
 											"^co\\.zeit\\.hyper$",
 											"^io\\.alacritty$",
 											"^net\\.kovidgoyal\\.kitty$",
-											"^com\\.mitchellh\\.ghostty$"
+											"^com\\.mitchellh\\.ghostty$",
+											"^com\\.superlogical\\.rex$"
 										],
 										"type": "frontmost_application_unless"
 									}
@@ -1718,7 +1766,8 @@
 											"^co\\.zeit\\.hyper$",
 											"^io\\.alacritty$",
 											"^net\\.kovidgoyal\\.kitty$",
-											"^com\\.mitchellh\\.ghostty$"
+											"^com\\.mitchellh\\.ghostty$",
+											"^com\\.superlogical\\.rex$"
 										],
 										"type": "frontmost_application_unless"
 									}
@@ -1771,7 +1820,8 @@
 											"^co\\.zeit\\.hyper$",
 											"^io\\.alacritty$",
 											"^net\\.kovidgoyal\\.kitty$",
-											"^com\\.mitchellh\\.ghostty$"
+											"^com\\.mitchellh\\.ghostty$",
+											"^com\\.superlogical\\.rex$"
 										],
 										"type": "frontmost_application_unless"
 									}
@@ -1829,7 +1879,8 @@
 											"^co\\.zeit\\.hyper$",
 											"^io\\.alacritty$",
 											"^net\\.kovidgoyal\\.kitty$",
-											"^com\\.mitchellh\\.ghostty$"
+											"^com\\.mitchellh\\.ghostty$",
+											"^com\\.superlogical\\.rex$"
 										],
 										"type": "frontmost_application_unless"
 									}
@@ -1882,7 +1933,8 @@
 											"^co\\.zeit\\.hyper$",
 											"^io\\.alacritty$",
 											"^net\\.kovidgoyal\\.kitty$",
-											"^com\\.mitchellh\\.ghostty$"
+											"^com\\.mitchellh\\.ghostty$",
+											"^com\\.superlogical\\.rex$"
 										],
 										"type": "frontmost_application_unless"
 									}
@@ -1935,7 +1987,8 @@
 											"^co\\.zeit\\.hyper$",
 											"^io\\.alacritty$",
 											"^net\\.kovidgoyal\\.kitty$",
-											"^com\\.mitchellh\\.ghostty$"
+											"^com\\.mitchellh\\.ghostty$",
+											"^com\\.superlogical\\.rex$"
 										],
 										"type": "frontmost_application_unless"
 									}
@@ -1993,7 +2046,8 @@
 											"^co\\.zeit\\.hyper$",
 											"^io\\.alacritty$",
 											"^net\\.kovidgoyal\\.kitty$",
-											"^com\\.mitchellh\\.ghostty$"
+											"^com\\.mitchellh\\.ghostty$",
+											"^com\\.superlogical\\.rex$"
 										],
 										"type": "frontmost_application_unless"
 									}
@@ -2051,7 +2105,8 @@
 											"^co\\.zeit\\.hyper$",
 											"^io\\.alacritty$",
 											"^net\\.kovidgoyal\\.kitty$",
-											"^com\\.mitchellh\\.ghostty$"
+											"^com\\.mitchellh\\.ghostty$",
+											"^com\\.superlogical\\.rex$"
 										],
 										"type": "frontmost_application_unless"
 									}
@@ -2109,7 +2164,8 @@
 											"^co\\.zeit\\.hyper$",
 											"^io\\.alacritty$",
 											"^net\\.kovidgoyal\\.kitty$",
-											"^com\\.mitchellh\\.ghostty$"
+											"^com\\.mitchellh\\.ghostty$",
+											"^com\\.superlogical\\.rex$"
 										],
 										"type": "frontmost_application_unless"
 									}
@@ -2167,7 +2223,8 @@
 											"^co\\.zeit\\.hyper$",
 											"^io\\.alacritty$",
 											"^net\\.kovidgoyal\\.kitty$",
-											"^com\\.mitchellh\\.ghostty$"
+											"^com\\.mitchellh\\.ghostty$",
+											"^com\\.superlogical\\.rex$"
 										],
 										"type": "frontmost_application_unless"
 									}
@@ -2225,7 +2282,8 @@
 											"^co\\.zeit\\.hyper$",
 											"^io\\.alacritty$",
 											"^net\\.kovidgoyal\\.kitty$",
-											"^com\\.mitchellh\\.ghostty$"
+											"^com\\.mitchellh\\.ghostty$",
+											"^com\\.superlogical\\.rex$"
 										],
 										"type": "frontmost_application_unless"
 									}
@@ -2283,7 +2341,8 @@
 											"^co\\.zeit\\.hyper$",
 											"^io\\.alacritty$",
 											"^net\\.kovidgoyal\\.kitty$",
-											"^com\\.mitchellh\\.ghostty$"
+											"^com\\.mitchellh\\.ghostty$",
+											"^com\\.superlogical\\.rex$"
 										],
 										"type": "frontmost_application_unless"
 									}
@@ -2336,7 +2395,8 @@
 											"^co\\.zeit\\.hyper$",
 											"^io\\.alacritty$",
 											"^net\\.kovidgoyal\\.kitty$",
-											"^com\\.mitchellh\\.ghostty$"
+											"^com\\.mitchellh\\.ghostty$",
+											"^com\\.superlogical\\.rex$"
 										],
 										"type": "frontmost_application_unless"
 									}
@@ -2391,7 +2451,8 @@
 											"^co\\.zeit\\.hyper$",
 											"^io\\.alacritty$",
 											"^net\\.kovidgoyal\\.kitty$",
-											"^com\\.mitchellh\\.ghostty$"
+											"^com\\.mitchellh\\.ghostty$",
+											"^com\\.superlogical\\.rex$"
 										],
 										"type": "frontmost_application_unless"
 									}
@@ -2449,7 +2510,8 @@
 											"^co\\.zeit\\.hyper$",
 											"^io\\.alacritty$",
 											"^net\\.kovidgoyal\\.kitty$",
-											"^com\\.mitchellh\\.ghostty$"
+											"^com\\.mitchellh\\.ghostty$",
+											"^com\\.superlogical\\.rex$"
 										],
 										"type": "frontmost_application_unless"
 									}
@@ -2502,7 +2564,8 @@
 											"^co\\.zeit\\.hyper$",
 											"^io\\.alacritty$",
 											"^net\\.kovidgoyal\\.kitty$",
-											"^com\\.mitchellh\\.ghostty$"
+											"^com\\.mitchellh\\.ghostty$",
+											"^com\\.superlogical\\.rex$"
 										],
 										"type": "frontmost_application_unless"
 									}
@@ -2560,7 +2623,8 @@
 											"^co\\.zeit\\.hyper$",
 											"^io\\.alacritty$",
 											"^net\\.kovidgoyal\\.kitty$",
-											"^com\\.mitchellh\\.ghostty$"
+											"^com\\.mitchellh\\.ghostty$",
+											"^com\\.superlogical\\.rex$"
 										],
 										"type": "frontmost_application_unless"
 									}
@@ -2613,7 +2677,8 @@
 											"^co\\.zeit\\.hyper$",
 											"^io\\.alacritty$",
 											"^net\\.kovidgoyal\\.kitty$",
-											"^com\\.mitchellh\\.ghostty$"
+											"^com\\.mitchellh\\.ghostty$",
+											"^com\\.superlogical\\.rex$"
 										],
 										"type": "frontmost_application_unless"
 									}
@@ -2666,7 +2731,8 @@
 											"^co\\.zeit\\.hyper$",
 											"^io\\.alacritty$",
 											"^net\\.kovidgoyal\\.kitty$",
-											"^com\\.mitchellh\\.ghostty$"
+											"^com\\.mitchellh\\.ghostty$",
+											"^com\\.superlogical\\.rex$"
 										],
 										"type": "frontmost_application_unless"
 									}
@@ -2724,7 +2790,8 @@
 											"^co\\.zeit\\.hyper$",
 											"^io\\.alacritty$",
 											"^net\\.kovidgoyal\\.kitty$",
-											"^com\\.mitchellh\\.ghostty$"
+											"^com\\.mitchellh\\.ghostty$",
+											"^com\\.superlogical\\.rex$"
 										],
 										"type": "frontmost_application_unless"
 									}
@@ -2884,6 +2951,7 @@
 										"bundle_identifiers": [
 											"^com\\.googlecode\\.iterm2$",
 											"^com\\.mitchellh\\.ghostty$",
+											"^com\\.superlogical\\.rex$",
 											"^org\\.mozilla\\.firefox$",
 											"^com\\.microsoft\\.Edge",
 											"^com\\.google\\.Chrome$",

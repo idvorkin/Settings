@@ -43,6 +43,7 @@ ln -sfn ~/settings/config/bat ~/.config/bat
 ln -sfn ~/settings/config/mcphub ~/.config/mcphub
 ln -sfn ~/settings/config/mpv ~/.config/mpv
 ln -sfn ~/settings/config/ghostty ~/.config/ghostty
+ln -sfn ~/settings/config/rex ~/.config/rex
 
 # herdr keeps logs/sockets in ~/.config/herdr, so link only the config file
 mkdir -p ~/.config/herdr
