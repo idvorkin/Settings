@@ -3,6 +3,8 @@
 -- tmux (~/.tmux.conf)
 rex.bind("ctrl+a>ctrl+a", "pane.send_key", { key = "ctrl+a" }) -- :92
 rex.bind("ctrl+a>ctrl+w", "session.switch") -- :123
+rex.bind("ctrl+a>n", "client.tab.next") -- tmux default next-window
+rex.bind("ctrl+a>p", "client.tab.previous") -- tmux default previous-window
 
 -- Herdr (~/.config/herdr/config.toml)
 rex.bind("ctrl+a>r", "client.config.reload") -- :33
@@ -20,7 +22,7 @@ rex.bind("ctrl+a>w", "session.switch") -- :39
 rex.bind("ctrl+a>shift+9", "session.previous") -- :40
 rex.bind("ctrl+a>shift+0", "session.next") -- :41
 rex.bind("ctrl+a>shift+4", "session.rename") -- :42
-rex.bind("ctrl+a>c", "session.new") -- :43
+rex.bind("ctrl+a>c", "client.tab.new") -- tmux new-window (Herdr :43 was new session; cmd+n still does that)
 rex.bind("ctrl+a>shift+d", "session.close") -- :44
 rex.bind("ctrl+a>g", "session.switch") -- :46
 rex.bind("ctrl+a>shift+n", "client.tab.new") -- :54
