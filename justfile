@@ -16,6 +16,8 @@ test:
     ./py/test_brew_check.py -q
     ./mac/test_wispr_hands_free.py -q
     python3 py/test_y_launcher.py
+    ./py/test_gmail_reader.py -q
+    ./claude-docker/test_claude_docker.py -q
     cd rust/tmux_helper && cargo test --quiet
 
 # Install locally and globally

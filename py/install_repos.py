@@ -34,6 +34,7 @@ app = typer.Typer(
 console = Console()
 
 GITS = Path.home() / "gits"
+STATE = Path("~/.local/state/install_repos").expanduser()
 GH_OWNER = "idvorkin"
 
 
@@ -202,12 +203,21 @@ def update_repo(repo: Repo, gits: Path) -> bool | None:
     return before != after
 
 
+def pending_file(repo: Repo) -> Path:
+    """Exists from the start of an install until it succeeds, so the next run retries."""
+    return STATE / f"{repo.name}.pending"
+
+
 def install_repo(repo: Repo, gits: Path) -> bool:
     """Run the repo's install steps, stopping at the first failure."""
+    pending = pending_file(repo)
+    pending.parent.mkdir(parents=True, exist_ok=True)
+    pending.touch()
     for step in repo.install:
         console.print(f"  [yellow]Installing {repo.name}...[/yellow]")
         if not runner.run(["bash", "-c", step], cwd=gits / repo.name):
             return False
+    pending.unlink()
     return True
 
 
@@ -251,7 +261,8 @@ def install(
             failed.append(repo.name)
             continue
         moved = True if fresh else update_repo(repo, GITS)
-        if not (moved or force or not repo.installed(GITS)):
+        unfinished = pending_file(repo).exists() or not repo.installed(GITS)
+        if not (moved or force or unfinished):
             if moved is False:
                 console.print(f"  [dim]✓ {repo.name} up to date[/dim]")
             continue

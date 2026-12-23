@@ -273,6 +273,12 @@ class DockerManager:
 
         # Mount current working directory (where script is run from)
         cwd = Path.cwd().resolve()
+        if cwd in (Path.home().resolve(), Path("/")):
+            console.print(
+                f"[red]Refusing to mount {cwd} into a container: "
+                "it holds your keys. Run from a project directory.[/red]"
+            )
+            raise typer.Exit(1)
         # Get a safe directory name for mounting
         cwd_name = cwd.name or "workspace"
         mounts[str(cwd)] = {"bind": f"/ro_host/{cwd_name}", "mode": "ro"}
@@ -793,14 +799,9 @@ class DockerManager:
         # Display mount status
         mount_info = []
 
-        # Show /ro_host mounts
-        ro_host_mounts = []
+        # The container can read these
         for host_path, mount_config in volumes.items():
-            if mount_config["bind"].startswith("/ro_host/"):
-                mount_name = mount_config["bind"].replace("/ro_host/", "")
-                # Skip the "_rw" suffixed duplicate entries
-                if not host_path.endswith("_rw"):
-                    ro_host_mounts.append(f"  • {mount_name} → {host_path}")
+            mount_info.append(f"  • {host_path} → {mount_config['bind']} (read-only)")
 
         if "GH_TOKEN" in environment or "GITHUB_TOKEN" in environment:
             mount_info.append("[green]✓[/green] GitHub token configured")
@@ -838,12 +839,14 @@ class DockerManager:
                 ["-v", f"{host_path}:{mount_config['bind']}:{mount_config['mode']}"]
             )
 
-        # Add environment variables
-        for key, value in environment.items():
-            cmd.extend(["-e", f"{key}={value}"])
+        # Names only: the values would show in the process list. docker reads
+        # them from its own environment, set below.
+        for key in environment:
+            cmd.extend(["-e", key])
 
-        # Add port mappings
-        cmd.extend(["-p", f"{jekyll_port}:4000", "-p", f"{livereload_port}:35729"])
+        # Add port mappings, reachable from this machine only
+        cmd.extend(["-p", f"127.0.0.1:{jekyll_port}:4000"])
+        cmd.extend(["-p", f"127.0.0.1:{livereload_port}:35729"])
 
         # Add image and command
         # Start with a loop that keeps recreating tmux session if it dies
@@ -871,7 +874,9 @@ class DockerManager:
         self.state.update_last_used(container_name)
 
         # Create the container in detached mode
-        result = subprocess.run(cmd, capture_output=True, text=True)
+        result = subprocess.run(
+            cmd, capture_output=True, text=True, env={**os.environ, **environment}
+        )
 
         if result.returncode != 0:
             console.print(f"[red]❌ Failed to create container: {result.stderr}[/red]")
