@@ -94,7 +94,10 @@ def test_container_prompt_stores_no_token(box: Sandbox) -> None:
     assert "password=fake-secret" in answer.splitlines()
 
 
-def test_precommit_update_commits_only_the_config(box: Sandbox, repo: Path) -> None:
+@pytest.mark.parametrize("unstaged_edit", [False, True])
+def test_precommit_update_commits_only_the_config(
+    box: Sandbox, repo: Path, unstaged_edit: bool
+) -> None:
     source = (ROOT / "shared/zsh_include.sh").read_text()
     function = re.search(r"^precommit-update-dir\(\) \{\n.*?^\}\n", source, re.M | re.S)
     assert function
@@ -107,14 +110,15 @@ def test_precommit_update_commits_only_the_config(box: Sandbox, repo: Path) -> N
     box.commit(repo, ".pre-commit-config.yaml")
     (repo / "half-done").write_text("wip")
     box.run("git", "add", "half-done", cwd=repo)
-    (repo / "first").write_text("edited")
+    if unstaged_edit:
+        (repo / "first").write_text("edited")
 
     box.run("bash", "-c", f"{function[0]}\nprecommit-update-dir .", cwd=repo)
 
     committed = box.run("git", "show", "--name-only", "--format=", cwd=repo)
     assert committed.split() == [".pre-commit-config.yaml"]
     status = box.run("git", "status", "--porcelain", cwd=repo)
-    assert status.splitlines() == [" M first", "A  half-done"]
+    assert status.splitlines() == [" M first"] * unstaged_edit + ["A  half-done"]
 
 
 if __name__ == "__main__":
