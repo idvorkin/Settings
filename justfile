@@ -13,6 +13,7 @@ test:
     ./py/test_airpods.py -q
     ./py/test_running_servers.py -q
     ./py/test_install_repos.py -q
+    ./py/test_shell_config.py -q
     ./py/test_brew_check.py -q
     ./mac/test_wispr_hands_free.py -q
     python3 py/test_y_launcher.py
