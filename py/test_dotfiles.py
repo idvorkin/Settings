@@ -5,9 +5,12 @@
 # ///
 """Tests for the commands that vim, tmux and zsh config files run."""
 
+import os
 import re
 import shlex
+import subprocess
 import sys
+import uuid
 from pathlib import Path
 
 import pytest
@@ -26,6 +29,67 @@ def test_vimrc_calls_vim_python_with_arguments_it_accepts() -> None:
     for call in calls:
         name, *args = shlex.split(call.replace("<args>", ""))
         cli.commands[name].make_context(name, args)  # raises on a bad option
+
+
+@pytest.fixture
+def tmux_alias(tmp_path: Path):
+    """Run a .tmux.conf alias on a private server; returns what the helper received."""
+    log = tmp_path / "log"
+    for name in ("rmux_helper", "tmux_helper"):
+        fake = tmp_path / name
+        fake.write_text(
+            f'#!/bin/sh\nprintf "%s\\n" {name} "$TMUX_PANE" "$@" >"{log}"\n'
+        )
+        fake.chmod(0o755)
+    conf = tmp_path / "tmux.conf"
+    lines = (ROOT / "shared/.tmux.conf").read_text().splitlines()
+    conf.write_text(
+        "\n".join(line for line in lines if line.startswith("set -s command-alias"))
+    )
+    env = {k: v for k, v in os.environ.items() if not k.startswith("TMUX")}
+    env |= {"PATH": f"{tmp_path}:{env['PATH']}", "SHELL": "/bin/sh"}
+    tmux = ["tmux", "-L", f"test-{uuid.uuid4().hex[:8]}"]
+
+    def run(*command: str) -> list[str]:
+        subprocess.run([*tmux, *command], env=env, check=True, timeout=30)
+        return log.read_text().splitlines()
+
+    subprocess.run(
+        [*tmux, "-f", str(conf), "new-session", "-d", "sleep 600"], env=env, check=True
+    )
+    yield run
+    subprocess.run([*tmux, "kill-server"], env=env, check=False)
+
+
+@pytest.mark.parametrize(
+    ("alias", "expected"),
+    [
+        (["third"], ["rmux_helper", "%0", "third"]),
+        (["third", "git diff | delta"], ["rmux_helper", "%0", "third", "git diff | delta"]),
+        (["side-edit", "a b.py:42"], ["rmux_helper", "%0", "side-edit", "a b.py:42"]),
+        (["side-run", "ls -l"], ["rmux_helper", "%0", "side-run", "ls -l"]),
+        (["side-run", "--force", "ls"], ["rmux_helper", "%0", "side-run", "--force", "ls"]),
+    ],
+)  # fmt: skip
+def test_tmux_alias_passes_its_arguments(tmux_alias, alias, expected) -> None:
+    assert tmux_alias(*alias) == expected
+
+
+def test_tmux_conf_only_calls_rmux_helper_commands_that_exist() -> None:
+    main_rs = (ROOT / "rust/tmux_helper/src/main.rs").read_text()
+    enum = main_rs.split("enum Commands {")[1].split("\n}")[0]
+    known = {
+        re.sub(r"(?<!^)(?=[A-Z])", "-", v).lower()
+        for v in re.findall(r"^    ([A-Z]\w+)", enum, re.MULTILINE)
+    }
+    code = [
+        line
+        for line in (ROOT / "shared/.tmux.conf").read_text().splitlines()
+        if not line.startswith("#")
+    ]
+    called = set(re.findall(r"rmux_helper ([a-z][a-z-]*)", "\n".join(code)))
+    assert "pick-tui" in called
+    assert called <= known
 
 
 if __name__ == "__main__":
