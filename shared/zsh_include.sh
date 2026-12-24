@@ -245,12 +245,6 @@ gchanges() {
     done
 
 }
-function echomb() {
-    echo $1 > ~/tmp/mb.in
-    cat ~/tmp/mb_tmp | sed  's!idvork.in/!idvorkin.azurewebsites.net/!'| sed 's!#!/!'  > ~/tmp/mb.out
-    cat ~/tmp/mb.out | pbc
-    cat ~/tmp/mb.out
-}
 function ddg() {
     dg grateful $1
 }
