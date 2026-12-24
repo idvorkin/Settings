@@ -32,10 +32,6 @@ function M.parse_youtube_url(url)
 	end
 end
 
-function M.get_clipboard_content()
-	return vim.fn.getreg("+")
-end
-
 function M.print(...)
 	print(...)
 end
@@ -101,18 +97,6 @@ if vim and vim.api and vim.api.nvim_create_user_command then
 	end, {})
 end
 
--- Define a function to get the relative path to the Git repo root
-local function get_git_relative_path()
-	-- Get the Git repository root directory using a shell command
-	local full_path = vim.fn.expand("%:p")
-	local git_root = vim.fn.system("git rev-parse --show-toplevel"):gsub("\n", "")
-
-	-- Remove the Git root directory prefix from the full path
-	local relative_path = full_path:gsub("^" .. git_root .. "/", "")
-
-	return relative_path
-end
-
 -- Define a function to open the GitHub link
 local function open_github_link()
 	-- Store the current working directory
@@ -124,9 +108,6 @@ local function open_github_link()
 
 	-- Get the current line number
 	local line_number = vim.fn.line(".")
-
-	-- Get the relative path to the Git repo
-	local relative_path = get_git_relative_path()
 
 	-- Get filename only
 	local path_relative_name = vim.fn.expand("%:t")
