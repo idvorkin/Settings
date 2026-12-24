@@ -355,6 +355,43 @@ def test_a_dialog_on_top_is_never_covered_even_by_the_hook(monkeypatch, starting
     assert whf.STATE.read_text().strip() == "passthrough"
 
 
+# --- front_state -------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("helper", "events", "expected"),
+    [
+        ((0, "term|AXTextArea|w"), "", ("term", "AXTextArea", "w")),
+        ((0, "finder|none|w"), "", ("finder", "none", "w")),
+        ((1, ""), "term|none|none", ("term", "unknown", "none")),
+        ((1, ""), "term|AXTextArea|w", ("term", "AXTextArea", "w")),
+        ((1, ""), "", ("", "unknown", "")),
+    ],
+)
+def test_front_state_knows_none_from_unknown(
+    sandbox, monkeypatch, helper, events, expected
+):
+    built = sandbox["tmp"] / "wispr_focus"
+    built.touch()
+    monkeypatch.setattr(whf, "FOCUS_HELPER", built)
+
+    def run(cmd, *args, **kwargs):
+        code, out = helper if cmd[0] == str(built) else (0, events)
+        return whf.subprocess.CompletedProcess(cmd, code, out, "")
+
+    monkeypatch.setattr(whf, "run", run)
+    assert whf.front_state() == expected
+
+
+def test_unknown_focus_passes_through(monkeypatch, starting):
+    """Karabiner without Accessibility: iTerm must not get the Send dialog."""
+    front(monkeypatch, "com.googlecode.iterm2", whf.UNKNOWN_FOCUS)
+    monkeypatch.setattr(whf, "hook_capture", lambda app, text: None)
+    whf.start()
+    assert whf.STATE.read_text().strip() == "passthrough"
+    assert starting == []
+
+
 # --- the click lock ----------------------------------------------------------
 
 
