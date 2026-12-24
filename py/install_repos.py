@@ -34,6 +34,8 @@ app = typer.Typer(
 console = Console()
 
 GITS = Path.home() / "gits"
+CLAUDE_SKILLS = Path.home() / ".claude" / "skills"
+WORK_MARKER = Path("/opt/facebook")  # only managed work Macs have it
 GH_OWNER = "idvorkin"
 
 
@@ -57,12 +59,25 @@ class Repo(BaseModel):
         "", description="Path (~ ok) that exists once installed; empty: the checkout"
     )
     note: str = Field("", description="Manual follow-up printed after install")
+    home_only: bool = Field(False, description="Left off the work Mac")
 
     def installed(self, gits: Path) -> bool:
         if not self.marker:
             return (gits / self.name).exists()
         # exists() follows symlinks: a live-install link to a deleted build is missing
         return Path(self.marker).expanduser().exists()
+
+
+# Claude Code skills every one of Igor's machines should have: name -> folder under ~/gits.
+SKILLS: dict[str, str] = {
+    name: f"chop-conventions/skills/{name}"
+    for name in (
+        "ammon architect-review background-usage bulk clock delegate-to-other-repo docs explainers gen-image "
+        "gist-image image-explore image-read learn-from-session machine-doctor showboat up-to-date"
+    ).split()
+}
+# ...and the ones only his home machines need.
+HOME_SKILLS: dict[str, str] = {"mac-driver": "mac-driver/skill"}
 
 
 # Link the checkout as Alfred's preferences, backing up whatever was there.
@@ -121,13 +136,20 @@ REPOS: list[Repo] = [
     Repo(name="hand-control", kind="mac", about="hands in the air drive the Mac: pinches, swipes, window picks",
          install=["just install", HAND_CONTROL_LINK_MAP], marker="/Applications/Hand Control.app",
          note="Hand Control: grant Camera on first run, and Accessibility when you first arm control (C)"),
+    # Home only: it lets an agent read the screen. LC_SIGN_IDENTITY=- builds it on a Mac with no valid certificate.
+    Repo(name="live-control", kind="mac", about="lets an agent on a call see the app, page and selection in front",
+         install=["just install"], marker="/Applications/Live Control.app", home_only=True,
+         note="Live Control: grant Accessibility on first run"),
     Repo(name="lcd-timer", kind="mac", about="countdown that looks like a gym's LED clock",
          install=["just install"], marker="/Applications/LCD Timer.app"),
     Repo(name="audio-debugger", kind="mac", about="see and hear how a mic sounds, with 20 s replay (also iPhone)",
          install=["just install"], marker="/Applications/Audio Debugger.app"),
     # iOS apps
-    Repo(name="context-grabber", kind="ios", about="a humane mirror of the week: health, places, gym timer",
-         install=["just setup"]),
+    # Its Mac Catalyst build (GrabberNative) installs to /Applications; the iPhone build stays clone only
+    Repo(name="context-grabber", kind="ios", about="a humane mirror of the week: health, places, gym timer (also Mac)",
+         install=["just setup", "just native-build-mac",
+                  "ditto native/Build/Build/Products/Debug-maccatalyst/GrabberNative.app /Applications/GrabberNative.app"],
+         marker="/Applications/GrabberNative.app"),
     Repo(name="exercise-analyzer", kind="ios", about="iPhone and Watch exercise analyzer"),
     Repo(name="think-a-card-trainer", kind="ios", about="iPhone and Watch card-memory trainer"),
     # Runs from its checkout: the login item points at build/Usage Analytics.app
@@ -167,10 +189,22 @@ class ShellRunner(Runner):
 runner: Runner = ShellRunner()
 
 
+def is_work_mac() -> bool:
+    return WORK_MARKER.exists()
+
+
+def repos_for_machine() -> list[Repo]:
+    return [r for r in REPOS if not (r.home_only and is_work_mac())]
+
+
+def skills_for_machine() -> dict[str, str]:
+    return SKILLS if is_work_mac() else SKILLS | HOME_SKILLS
+
+
 def select_repos(names: list[str]) -> list[Repo]:
-    """Return the named repos in REPOS order, or all of them when none are named."""
+    """Return the named repos in REPOS order, or this machine's when none are named."""
     if not names:
-        return REPOS
+        return repos_for_machine()
     known = {r.name for r in REPOS}
     unknown = [n for n in names if n not in known]
     if unknown:
@@ -272,15 +306,51 @@ def list_repos(
         rows = [
             {"name": r.name, "kind": r.kind, "title": KIND_TITLES[r.kind],
              "about": r.about, "installed": r.installed(GITS)}
-            for r in REPOS
+            for r in repos_for_machine()
         ]  # fmt: skip
         print(json.dumps(rows))
         return
     for kind, title in KIND_TITLES.items():
         console.print(f"[bold]{title}[/bold]")
-        for repo in (r for r in REPOS if r.kind == kind):
+        for repo in (r for r in repos_for_machine() if r.kind == kind):
             mark = "[green]✓[/green]" if repo.installed(GITS) else "[red]✗[/red]"
             console.print(f"  {mark} {repo.name} [dim]— {repo.about}[/dim]")
+
+
+@app.command()
+def doctor(
+    fix: Annotated[
+        bool, typer.Option("--fix", help="Link the missing skills (apps: use install)")
+    ] = False,
+):
+    """Check this machine has Igor's skills, and show which apps it lacks. Exit 1 on a skill problem."""
+    console.print(f"[bold]{'Work' if is_work_mac() else 'Home'} machine[/bold]")
+    missing: list[str] = []
+    for name, source in skills_for_machine().items():
+        link, target = CLAUDE_SKILLS / name, GITS / source
+        if link.exists():
+            continue
+        if fix and target.is_dir():
+            CLAUDE_SKILLS.mkdir(parents=True, exist_ok=True)
+            link.unlink(missing_ok=True)  # a dead link; exists() was False
+            link.symlink_to(target)
+            console.print(f"  [green]✓ linked {name}[/green]")
+            continue
+        missing.append(name)
+        hint = "doctor --fix" if target.is_dir() else f"clone {source.split('/')[0]}"
+        console.print(f"  [red]✗ skill {name}[/red] [dim]— {hint}[/dim]")
+    wanted = skills_for_machine()
+    links = sorted(CLAUDE_SKILLS.iterdir()) if CLAUDE_SKILLS.is_dir() else []
+    dead = [p.name for p in links if p.name not in wanted and not p.exists()]
+    for name in dead:
+        console.print(f"  [red]✗ skill {name}[/red] [dim]— dead link, remove it[/dim]")
+    if not (missing or dead):
+        console.print(f"  [green]✓ all {len(wanted)} skills[/green]")
+    absent = [r.name for r in repos_for_machine() if not r.installed(GITS)]
+    if absent:
+        console.print(f"  [dim]· not installed: {', '.join(absent)}[/dim]")
+    if missing or dead:
+        raise typer.Exit(1)
 
 
 if __name__ == "__main__":
