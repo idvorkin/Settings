@@ -282,9 +282,9 @@ def check(
         table.add_row(cat, "cask", " ".join(pkgs))
         total_casks += len(pkgs)
     total_builds = 0
-    for cat, repos in missing_build_cats:
-        table.add_row(cat, "git repo", " ".join(repos))
-        total_builds += len(repos)
+    for cat, names in missing_build_cats:
+        table.add_row(cat, "git repo", " ".join(names))
+        total_builds += len(names)
 
     console.print(table)
     console.print(
