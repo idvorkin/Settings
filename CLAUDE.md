@@ -28,16 +28,6 @@ Key installation files:
 - **Cask applications**: add to a category in `CASK_CATEGORIES` in `py/brew_check.py`
 - Run `./py/brew_check.py check` to see what's missing
 
-### Required Packages
-
-Essential packages are installed via Homebrew from `shared/brew_packages.sh`:
-
-- Development tools: `git`, `tmux`, `zsh`, `neovim`
-- Language servers: `lua-language-server`, `typos-lsp`
-- Python tools: `uv`, `ruff`
-- CLI utilities: `bat`, `eza`, `fzf`, `ripgrep`, `fd`
-- Git enhancements: `gh`, `lazygit`, `git-delta`
-
 ### CocoaPods / Ruby gems PATH
 
 `pod` installed via `gem` lives at `/opt/homebrew/lib/ruby/gems/<ver>/bin/pod`, not in default PATH. Without it, `npx expo prebuild` and `pod install` fail with `spawn pod ENOENT`. Export before running iOS native commands:
