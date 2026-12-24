@@ -149,7 +149,7 @@ def _add_to_git(git_root: Path, file_path: Path) -> None:
     """
     Add a file to git staging area.
     """
-    if not (git_root / ".git").is_dir():
+    if not (git_root / ".git").exists():
         raise typer.BadParameter(f"{git_root} is not a valid git repository")
 
     if not file_path.is_file():
