@@ -761,60 +761,14 @@ alias copy_secrets_from_shell='scp lightsail:/home/ec2-user/gits/igor2/secretBox
 alias restart_audio='sudo launchctl kickstart -kp system/com.apple.audio.coreaudiod'
 alias airpods_audio='SwitchAudioSource -s "Igor's AirPods Pro" && SwitchAudioSource -t input -s "Igor's AirPods Pro" '
 
-# Better Display cli is the only way fix my resolution
-# https://github.com/waydabber/betterdisplaycli?tab=readme-ov-file
-alias lg-fix='betterdisplaycli set  --resolution=3840x2160 --refreshRate=59.94Hz '
-alias lg-show='betterdisplaycli get  --resolution --refreshRate'
-alias lg-watchdog='~/settings/mac/lg-watchdog.sh'  # check/install/status - auto lg-fix on drift
+# The LG goes back to 30Hz when it wakes or reconnects; lg_display.py puts it back to 60
+alias lg-fix='~/settings/py/lg_display.py fix'
+alias lg-show='~/settings/py/lg_display.py status'
 
 # Function to select from display resolution presets
 function lg-presets() {
-    local presets=(
-        "4K (3840x2160 @ 59.94Hz)"
-        "1440p (2560x1440 @ 60Hz)"
-        "1080p (1920x1080 @ 60Hz)"
-        "Custom"
-        "Show current"
-    )
-
-    # Use fzf to select a preset if available, otherwise fall back to select
-    if command -v fzf &> /dev/null; then
-        local selected=$(printf "%s\n" "${presets[@]}" | fzf --height 40% --reverse --prompt="Select display preset: ")
-    else
-        echo "Select a display preset:"
-        select selected in "${presets[@]}"; do
-            break
-        done
-    fi
-
-    case "$selected" in
-        "4K (3840x2160 @ 59.94Hz)")
-            betterdisplaycli set --resolution=3840x2160 --refreshRate=59.94Hz
-            echo "Set display to 4K (3840x2160 @ 59.94Hz)"
-            ;;
-        "1440p (2560x1440 @ 60Hz)")
-            betterdisplaycli set --resolution=2560x1440 --refreshRate=60Hz
-            echo "Set display to 1440p (2560x1440 @ 60Hz)"
-            ;;
-        "1080p (1920x1080 @ 60Hz)")
-            betterdisplaycli set --resolution=1920x1080 --refreshRate=60Hz
-            echo "Set display to 1080p (1920x1080 @ 60Hz)"
-            ;;
-        "Custom")
-            echo "Enter custom resolution (e.g., 3840x2160):"
-            read resolution
-            echo "Enter refresh rate (e.g., 60Hz):"
-            read refreshRate
-            betterdisplaycli set --resolution=$resolution --refreshRate=$refreshRate
-            echo "Set display to $resolution @ $refreshRate"
-            ;;
-        "Show current")
-            betterdisplaycli get --resolution --refreshRate
-            ;;
-        *)
-            echo "No preset selected or invalid selection"
-            ;;
-    esac
+    local size=$(printf "%s\n" 3840x2160 2560x1440 1920x1080 | fzf --height 40% --reverse --prompt="LG size: ")
+    [[ -n "$size" ]] && ~/settings/py/lg_display.py set "$size"
 }
 
 # Turn off auto update brew
