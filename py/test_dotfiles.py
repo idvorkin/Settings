@@ -92,5 +92,26 @@ def test_tmux_conf_only_calls_rmux_helper_commands_that_exist() -> None:
     assert called <= known
 
 
+ZSH_INCLUDE = (ROOT / "shared/zsh_include.sh").read_text()
+
+
+def zsh(script: str, cwd: Path) -> str:
+    return subprocess.run(
+        ["zsh", "-fc", script], cwd=cwd, check=True, text=True, stdout=subprocess.PIPE
+    ).stdout
+
+
+def test_airpods_audio_alias_names_the_device_in_full(tmp_path: Path) -> None:
+    alias = next(
+        line for line in ZSH_INCLUDE.splitlines() if "alias airpods_audio=" in line
+    )
+    out = zsh(
+        f"{alias}\nSwitchAudioSource() {{ print -rl -- $argv; }}\neval $aliases[airpods_audio]",
+        tmp_path,
+    )
+    device = "Igor's AirPods Pro"
+    assert out.splitlines() == ["-s", device, "-t", "input", "-s", device]
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-v"]))

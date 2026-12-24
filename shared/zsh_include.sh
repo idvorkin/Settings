@@ -759,7 +759,7 @@ alias copy_secrets_from_shell='scp lightsail:/home/ec2-user/gits/igor2/secretBox
 
 # Useful stuff w/OSX Sound
 alias restart_audio='sudo launchctl kickstart -kp system/com.apple.audio.coreaudiod'
-alias airpods_audio='SwitchAudioSource -s "Igor's AirPods Pro" && SwitchAudioSource -t input -s "Igor's AirPods Pro" '
+alias airpods_audio='SwitchAudioSource -s "Igor'\''s AirPods Pro" && SwitchAudioSource -t input -s "Igor'\''s AirPods Pro" '
 
 # Better Display cli is the only way fix my resolution
 # https://github.com/waydabber/betterdisplaycli?tab=readme-ov-file
