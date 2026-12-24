@@ -674,49 +674,29 @@ alias recapture='fc -e - |& pbc'
 alias gfrall='for git_directory in * ; echo $git_directory && git -C $git_directory fr'
 alias gpushall='for git_directory in * ; echo $git_directory && git -C $git_directory push'
 
-function pgfrall() {
-    local errors=()
+# Run one git command in every repo below here, in parallel, then list the failures.
+function _git_all() {
+    local git_directory error_output
+    local failures=$(mktemp)
     for git_directory in *; do
         if [ -d "$git_directory/.git" ]; then
-            (git -C "$git_directory" fr 2>&1 || echo "ERROR in $git_directory: $?") &
+            {
+                error_output=$(git -C "$git_directory" "$@" 2>&1) ||
+                    echo "Error in $git_directory: $error_output" >> "$failures"
+                echo "$error_output"
+            } &
         fi
     done
     wait
-    for git_directory in *; do
-        if [ -d "$git_directory/.git" ]; then
-            local error_output=$(git -C "$git_directory" fr 2>&1 >/dev/null)
-            if [ $? -ne 0 ]; then
-                errors+=("Error in $git_directory: $error_output")
-            fi
-        fi
-    done
-    if [ ${#errors[@]} -ne 0 ]; then
+    if [ -s "$failures" ]; then
         echo "\nErrors occurred:"
-        printf '%s\n' "${errors[@]}"
+        cat "$failures"
     fi
+    rm -f "$failures"
 }
 
-function pgpushall() {
-    local errors=()
-    for git_directory in *; do
-        if [ -d "$git_directory/.git" ]; then
-            (git -C "$git_directory" push 2>&1 || echo "ERROR in $git_directory: $?") &
-        fi
-    done
-    wait
-    for git_directory in *; do
-        if [ -d "$git_directory/.git" ]; then
-            local error_output=$(git -C "$git_directory" push 2>&1 >/dev/null)
-            if [ $? -ne 0 ]; then
-                errors+=("Error in $git_directory: $error_output")
-            fi
-        fi
-    done
-    if [ ${#errors[@]} -ne 0 ]; then
-        echo "\nErrors occurred:"
-        printf '%s\n' "${errors[@]}"
-    fi
-}
+function pgfrall() { _git_all fr; }
+function pgpushall() { _git_all push; }
 
 alias weather="curl wttr.in/seattle"
 alias dwc='pushd ~/gits/settings && python3 -c "from vim_python import * ;WCDailyPage()" && pushd ~/gits/igor2/750words '

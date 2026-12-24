@@ -113,5 +113,28 @@ def test_airpods_audio_alias_names_the_device_in_full(tmp_path: Path) -> None:
     assert out.splitlines() == ["-s", device, "-t", "input", "-s", device]
 
 
+@pytest.mark.parametrize(
+    ("function", "git_command"), [("pgfrall", "fr"), ("pgpushall", "push")]
+)
+def test_git_all_runs_once_per_repo_and_lists_failures(
+    tmp_path: Path, function: str, git_command: str
+) -> None:
+    for repo in ("bad", "good"):
+        (tmp_path / repo / ".git").mkdir(parents=True)
+    start = ZSH_INCLUDE.index("\n", ZSH_INCLUDE.index("alias gpushall="))
+    end = ZSH_INCLUDE.index("\nalias weather=")
+    out = zsh(
+        f"""{ZSH_INCLUDE[start:end]}
+        git() {{ echo "$2 $3" >> calls; [ "$2" = good ] || {{ echo no remote >&2; return 1; }}; }}
+        {function}""",
+        tmp_path,
+    )
+    calls = (tmp_path / "calls").read_text().splitlines()
+    assert sorted(calls) == [f"bad {git_command}", f"good {git_command}"]
+    summary = out.split("Errors occurred:")[1]
+    assert "bad: no remote" in summary
+    assert "good" not in summary
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-v"]))
