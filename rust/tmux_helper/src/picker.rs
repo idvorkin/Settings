@@ -895,7 +895,7 @@ fn draw_picker(f: &mut Frame, app: &mut PickerApp<'_>) {
 fn draw_help_overlay(f: &mut Frame, area: Rect) {
     let help_text = format!(
         r#"
-  rmux_helper pick - Tmux Session/Window/Pane Picker
+  rmux_helper pick-tui - Tmux Session/Window/Pane Picker
   Version: {}
 
   NAVIGATION
