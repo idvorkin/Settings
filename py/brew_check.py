@@ -73,7 +73,7 @@ CASK_CATEGORIES: list[tuple[str, list[str]]] = [
     ("Video", "losslesscut capcut cap".split()),  # Cap: screen recorder, screen + camera as separate files
     ("Communication", "signal tailscale-app".split()),
     ("Display", ["betterdisplay"]),
-    ("Utilities", "the-unarchiver keycastr kindavim calibre".split()),
+    ("Utilities", "the-unarchiver keycastr calibre".split()),
     ("Fonts", ["font-hack-nerd-font"]),
 ]
 
@@ -87,7 +87,6 @@ MAS_APPS: list[tuple[str, int]] = [
     ("Telegram Lite", 946399090),
     ("TestFlight", 899247664),
     ("CapCut", 1500855883),
-    ("Flow", 1423210932),
 ]
 
 # Global npm packages
