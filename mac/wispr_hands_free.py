@@ -14,7 +14,8 @@ If Wispr stops on its own (silence timeout, Esc), the state goes stale and the
 next click sends a harmless stop; the click after that starts again.
 
 On a Mac whose Alfred has the Agent Send workflow, a start with a text field
-focused just passes through to Wispr. With nothing to type into, the click
+focused just passes through to Wispr, and so does one where macOS won't say
+what has focus (no Accessibility access). With nothing to type into, the click
 captures what is in front (Edge's page, or which window to screenshot) and opens
 mac/wispr_dialog.js for the dictation, set to send it with that. With an Agent
 Send popup or any app's dialog on top, Wispr just starts. With the Wispr dialog
@@ -86,6 +87,7 @@ DEBOUNCE_MS = 400
 STALE_LOCK_S = 5
 DIALOG_SUBROLES = {"AXDialog", "AXSystemDialog", "AXFloatingWindow"}
 TEXT_ROLES = {"AXTextField", "AXTextArea", "AXComboBox"}
+UNKNOWN_FOCUS = "unknown"  # nothing could tell us, which is not the same as "none"
 EDGE = "com.microsoft.edgemac"
 SEND_PREFIX = "Send to "
 COPY = "Copy to Clipboard"
@@ -192,6 +194,11 @@ def front_state() -> tuple[str, str, str]:
             f"focus helper failed (exit {result.returncode}, reason above if it gave one); asking System Events"
         )
         result = run(["osascript", "-e", SYSTEM_EVENTS_FRONT])
+        parts = (result.stdout.strip().split("|") + ["", "", ""])[:3]
+        # System Events fails silently without Accessibility too, so its "none"
+        # doesn't mean there is nothing to type into.
+        focus = UNKNOWN_FOCUS if parts[1] in ("", "none") else parts[1]
+        return parts[0], focus, parts[2]
     parts = (result.stdout.strip().split("|") + ["", "", ""])[:3]
     return parts[0], parts[1], parts[2]
 
@@ -309,6 +316,8 @@ def skip_reason(focus_role: str) -> str:
         return "no Agent Send workflow in Alfred"
     if focus_role in TEXT_ROLES:
         return f"a text field has focus ({focus_role})"
+    if focus_role == UNKNOWN_FOCUS:
+        return "can't tell what has focus (Accessibility is off for what ran this?)"
     return ""
 
 

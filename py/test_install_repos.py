@@ -41,6 +41,7 @@ def env(tmp_path, monkeypatch):
     mock = MockRunner()
     monkeypatch.setattr(install_repos, "runner", mock)
     monkeypatch.setattr(install_repos, "GITS", tmp_path)
+    monkeypatch.setattr(install_repos, "WORK_MARKER", tmp_path / "work-marker")
     monkeypatch.setattr(
         install_repos,
         "REPOS",
@@ -156,6 +157,59 @@ def test_list_json_reports_kind_and_installed(env):
     assert rows["app"]["installed"] is True
     assert rows["tool"]["installed"] is False
     assert rows["tool"]["title"] == "Git Repos: OS"
+
+
+def test_home_only_repo_is_left_off_the_work_mac(env, monkeypatch):
+    _, tmp = env
+    monkeypatch.setattr(
+        install_repos, "REPOS", [Repo(name="a"), Repo(name="b", home_only=True)]
+    )
+    assert [r.name for r in install_repos.select_repos([])] == ["a", "b"]
+    (tmp / "work-marker").mkdir()
+    assert [r.name for r in install_repos.select_repos([])] == ["a"]
+    assert [r.name for r in install_repos.select_repos(["b"])] == ["b"]
+
+
+@pytest.fixture
+def skills(env, monkeypatch):
+    """One shared skill and one home skill, both cloned, neither linked."""
+    _, gits = env
+    links = gits / "links"
+    monkeypatch.setattr(install_repos, "CLAUDE_SKILLS", links)
+    monkeypatch.setattr(install_repos, "SKILLS", {"clock": "conv/clock"})
+    monkeypatch.setattr(install_repos, "HOME_SKILLS", {"driver": "driver/skill"})
+    (gits / "conv/clock").mkdir(parents=True)
+    (gits / "driver/skill").mkdir(parents=True)
+    return gits, links
+
+
+def test_doctor_reports_then_fixes_missing_skills(skills):
+    gits, links = skills
+    result = cli.invoke(install_repos.app, ["doctor"])
+    assert result.exit_code == 1
+    assert "clock" in result.output and "driver" in result.output
+    assert not links.exists()
+    assert cli.invoke(install_repos.app, ["doctor", "--fix"]).exit_code == 0
+    assert (links / "driver").resolve() == (gits / "driver/skill").resolve()
+    assert cli.invoke(install_repos.app, ["doctor"]).exit_code == 0
+
+
+def test_doctor_on_the_work_mac_skips_home_skills(skills):
+    gits, _ = skills
+    (gits / "work-marker").mkdir()
+    result = cli.invoke(install_repos.app, ["doctor"])
+    assert "Work machine" in result.output
+    assert "driver" not in result.output
+
+
+def test_doctor_reports_a_dead_link_but_leaves_it(skills):
+    _, links = skills
+    links.mkdir()
+    (links / "old").symlink_to(links / "gone")
+    result = cli.invoke(install_repos.app, ["doctor", "--fix"])
+    assert result.exit_code == 1
+    assert "old" in result.output
+    assert (links / "old").is_symlink()
 
 
 if __name__ == "__main__":

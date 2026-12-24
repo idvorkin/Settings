@@ -10,6 +10,19 @@ The macOS Y implementation and tests now live in
 The installed `y` command and `py/y.py` forward arguments to the bundled script.
 For another checkout or imported workflow, set `IGOR_Y_SCRIPT` to its `y/y.py`.
 
+## Is this one of Igor's machines?
+
+Check that it has the Claude Code skills it needs, and see which apps it lacks:
+
+```sh
+./py/install_repos.py doctor          # what is missing; exit 1 if a skill is
+./py/install_repos.py doctor --fix    # link the missing skills
+./py/install_repos.py install         # clone and install the apps and tools
+```
+
+The lists are in `py/install_repos.py`. A Mac with `/opt/facebook` is the work Mac; home-only entries, such as
+Live Control and the `mac-driver` skill, are left off it.
+
 ## Mac apps
 
 What a new Mac gets, each cloned into `~/gits/<repo>`:
@@ -23,6 +36,7 @@ What a new Mac gets, each cloned into `~/gits/<repo>`:
 | [LCD Timer](https://github.com/idvorkin/lcd-timer)                    | countdown that looks like a gym's LED clock      | `just install`                                                                          |
 | [Magic Monitor](https://github.com/idvorkin/magic-monitor-native)     | camera practice mirror with instant replay       | `just install`                                                                          |
 | [Hand Control](https://github.com/idvorkin/hand-control)              | hands in the air drive the Mac                   | `just install`; its gesture map is `config/hand-control/control.txt`, linked in         |
+| [Live Control](https://github.com/idvorkin/live-control) (home only)   | lets an agent on a call see what is in front     | `just install` |
 | [omnifocus_cli](https://github.com/idvorkin/omnifocus_cli)            | OmniFocus from the command line                  | `just global-install`                                                                   |
 
 `just install` copies the app into `/Applications`; `just live-install` links it to the checkout's build instead,
