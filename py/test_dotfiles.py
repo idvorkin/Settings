@@ -136,5 +136,26 @@ def test_git_all_runs_once_per_repo_and_lists_failures(
     assert "good" not in summary
 
 
+def test_bootstrap_makes_every_link(tmp_path: Path) -> None:
+    home, stubs = tmp_path / "home", tmp_path / "bin"
+    home.mkdir()
+    stubs.mkdir()
+    for name in ("git", "gh", "brew"):
+        (stubs / name).write_text("#!/bin/sh\nexit 1\n")
+        (stubs / name).chmod(0o755)
+    env = {"HOME": str(home), "PATH": f"{stubs}:/usr/bin:/bin"}
+    bootstrap = (ROOT / "bootstrap.sh").read_text()
+    # ~/settings does not exist in the scratch home, so the installers cannot run.
+    subprocess.run(
+        ["bash", "-c", bootstrap], env=env, cwd=home, capture_output=True, check=False
+    )
+    links = re.findall(r"^ln -sfn (~/settings/\S+)\s+~/(\S+)", bootstrap, re.MULTILINE)
+    assert links
+    assert [name for _, name in links if not (home / name).is_symlink()] == []
+    assert [
+        src for src, _ in links if not (ROOT / src.removeprefix("~/settings/")).exists()
+    ] == []
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-v"]))
