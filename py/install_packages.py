@@ -50,6 +50,8 @@ PYTHON_TOOLS = [
     ("pre-commit", [], "Git pre-commit hooks framework"),
     ("rich-cli", [], "Terminal formatting tool"),
     ("claude-code-log", [], "Claude Code conversation logger"),
+    # Pinned: it holds the logins of every Claude account, so read a new version before raising this.
+    ("claude-swap==1.8.0", [], "Switch between Claude accounts (cswap)"),
     ("black", [], "Code formatter"),
     ("mypy", [], "Static type checker"),
     ("uvicorn", [], "ASGI server"),
