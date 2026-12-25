@@ -245,12 +245,6 @@ gchanges() {
     done
 
 }
-function echomb() {
-    echo $1 > ~/tmp/mb.in
-    cat ~/tmp/mb_tmp | sed  's!idvork.in/!idvorkin.azurewebsites.net/!'| sed 's!#!/!'  > ~/tmp/mb.out
-    cat ~/tmp/mb.out | pbc
-    cat ~/tmp/mb.out
-}
 function ddg() {
     dg grateful $1
 }
@@ -697,8 +691,6 @@ function pgfrall() { _git_all fr; }
 function pgpushall() { _git_all push; }
 
 alias weather="curl wttr.in/seattle"
-alias dwc='pushd ~/gits/settings && python3 -c "from vim_python import * ;WCDailyPage()" && pushd ~/gits/igor2/750words '
-alias dgc='pushd ~/gits/settings && python3 -c "from vim_python import * ;GitCommitDailyPage()" && pushd ~/gits/igor2/750words '
 alias asl='autossh -M 20000 lightsail_no_forward'
 alias slnf='ssh lightsail_no_forward'
 alias ytsub='youtube-dl --write-sub --sub-format srt --skip-download'
