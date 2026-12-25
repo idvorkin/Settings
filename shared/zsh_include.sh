@@ -836,28 +836,22 @@ precommit-update-dir() {
   local dir="$1"
   cd "$dir" || return 1
 
-  # Stash existing changes if needed
-  if ! git diff --quiet; then
-    echo "Stashing existing changes..."
-    git stash push -m "pre-commit-update"
+  # Only the config file is committed, so other edits, staged or not, stay as they are
+  if ! git diff --quiet HEAD -- .pre-commit-config.yaml; then
+    echo "Skipping $dir: .pre-commit-config.yaml has uncommitted edits."
+    cd - > /dev/null
+    return 1
   fi
 
   # Run pre-commit autoupdate
   pre-commit autoupdate
 
   # Check if updates were made and commit changes
-  if ! git diff --quiet; then
-    git add .pre-commit-config.yaml
-    git commit -m "pre-commit autoupdate to latest"
-    echo "Committed updates for $dir."
+  if ! git diff --quiet HEAD -- .pre-commit-config.yaml; then
+    git commit -m "pre-commit autoupdate to latest" -- .pre-commit-config.yaml &&
+      echo "Committed updates for $dir."
   else
     echo "No updates were made for $dir."
-  fi
-
-  # Restore stashed changes if there were any
-  if git stash list | grep -q "pre-commit-update"; then
-    echo "Restoring stashed changes..."
-    git stash pop
   fi
 
   cd - > /dev/null
