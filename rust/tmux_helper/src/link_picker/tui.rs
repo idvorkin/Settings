@@ -475,7 +475,7 @@ mod help_overlay_tests {
             "herdr help must not mention F2 (inert there) — got:\n{body}"
         );
         assert!(
-            !body.contains("force ssh"),
+            !body.contains("ssh to a server"),
             "herdr help must not tell the user `s` forces ssh — got:\n{body}"
         );
         assert!(
@@ -787,6 +787,16 @@ mod help_overlay_tests {
     }
 
     #[test]
+    fn s_key_types_into_the_query_on_rows_that_are_not_hosts() {
+        for row in [command_row(), link_row()] {
+            let mut app = App::new(vec![row], Multiplexer::Tmux);
+            handle_key(&mut app, KeyModifiers::NONE, KeyCode::Char('s'));
+            assert!(app.action.is_none());
+            assert_eq!(app.query, "s");
+        }
+    }
+
+    #[test]
     fn f2_is_inert_under_herdr() {
         // herdr's own prefix+w is the session picker; swapping to pick-tui
         // would exec a tmux-only TUI.
@@ -966,7 +976,7 @@ fn draw(f: &mut Frame, app: &mut App) {
 /// Build the help overlay content. Pulled out so the exact key list is easy
 /// to eyeball and keep in sync with `handle_key`.
 ///
-/// `mux`-aware: `s` (force ssh) and `F2` (swap to pick-tui) are tmux-only —
+/// `mux`-aware: `s` (ssh) and `F2` (swap to pick-tui) are tmux-only —
 /// under herdr `s` falls through to the query filter and `F2` is inert, so
 /// documenting them there would tell the user to press a key that either
 /// types into the search box or does nothing. The `Enter` line likewise
@@ -1010,7 +1020,7 @@ fn help_lines(mux: Multiplexer) -> Vec<Line<'static>> {
     lines.push(kv("o", "open / xdg-open in browser (not commands)"));
     lines.push(kv("g", "gh view --web (GitHub rows only)"));
     if is_tmux {
-        lines.push(kv("s", "force ssh in new tmux window"));
+        lines.push(kv("s", "ssh to a server or IP in a new tmux window"));
     }
     lines.push(Line::from(""));
     lines.push(Line::from(Span::styled("Filter", hdr)));
@@ -1156,6 +1166,11 @@ fn preview_for_selection(app: &App) -> Text<'static> {
         .unwrap_or_else(|_| Text::raw(body))
 }
 
+/// Rows `ssh` makes sense for.
+fn is_host(row: &Row) -> bool {
+    matches!(row.category, Category::Server | Category::Ip)
+}
+
 fn handle_key(app: &mut App, mods: KeyModifiers, code: KeyCode) {
     // Help overlay is modal: any key dismisses it, consuming that key so it
     // can't double as navigation, action, or query input. Must be the first
@@ -1256,11 +1271,12 @@ fn handle_key(app: &mut App, mods: KeyModifiers, code: KeyCode) {
             }
         }
         KeyCode::Char('s')
-            if mods.is_empty() && app.query.is_empty() && app.mux == Multiplexer::Tmux =>
+            if mods.is_empty()
+                && app.query.is_empty()
+                && app.mux == Multiplexer::Tmux
+                && app.selected_leaf().is_some_and(|r| is_host(&r)) =>
         {
-            if let Some(row) = app.selected_leaf() {
-                app.action = Some(Action::Ssh(row));
-            }
+            app.action = app.selected_leaf().map(Action::Ssh);
         }
         KeyCode::Char(c) if c.is_ascii_graphic() || c == ' ' => {
             app.query.push(c);
