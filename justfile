@@ -9,6 +9,8 @@ fast-test:
 # All tests
 test:
     @nvim -l nvim/tests/minit.lua
+    ./py/test_chop.py -q
+    ./py/test_dotfiles.py -q
     ./py/test_awake.py -q
     ./py/test_airpods.py -q
     ./py/test_running_servers.py -q
