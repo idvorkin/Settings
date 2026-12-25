@@ -149,7 +149,7 @@ def _add_to_git(git_root: Path, file_path: Path) -> None:
     """
     Add a file to git staging area.
     """
-    if not (git_root / ".git").is_dir():
+    if not (git_root / ".git").exists():
         raise typer.BadParameter(f"{git_root} is not a valid git repository")
 
     if not file_path.is_file():
@@ -233,7 +233,7 @@ def save():
     # Use fzf to select a file, showing files in reverse date order with preview
     try:
         selected_file = subprocess.check_output(
-            f'cd "{spec_dir}" && ls -t | fzf --preview "bat --style=numbers --color=always {{}}" --preview-window=right:70% --height=80% --bind \'ctrl-o:execute(tmux new-window nvim {{}})\'',
+            f'cd "{spec_dir}" && ls -t | fzf --preview "bat --style=numbers --color=always {{}}" --preview-window=right:70% --height=80% --bind \'ctrl-o:execute(nvim {{}})\'',
             shell=True,
             text=True,
         ).strip()
@@ -297,7 +297,7 @@ def git_pick():
     # Use fzf to select a file, showing files in reverse date order with preview
     try:
         selected_file = subprocess.check_output(
-            f'cd "{spec_dir}" && ls -t | fzf --preview "bat --style=numbers --color=always {{}}" --preview-window=right:70% --height=80% --bind \'ctrl-o:execute(tmux new-window nvim {{}})\'',
+            f'cd "{spec_dir}" && ls -t | fzf --preview "bat --style=numbers --color=always {{}}" --preview-window=right:70% --height=80% --bind \'ctrl-o:execute(nvim {{}})\'',
             shell=True,
             text=True,
         ).strip()

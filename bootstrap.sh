@@ -3,7 +3,10 @@
 
 # load up the git repo's for plugin managers
 git clone https://github.com/VundleVim/Vundle.vim.git ~/.vim/bundle/Vundle.vim
-git clone https://github.com/tmux-plugins/tpm ~/.tmux/plugins/tpm
+
+# ln fails when the folder a link goes in is missing
+mkdir -p ~/.config/{atuin,borders,bottom,herdr,karabiner/assets/complex_modifications,litecli,ranger} \
+    ~/.hammerspoon ~/.ipython/profile_default ~/.ssh
 
 # ~/.gitconfig is a link to shared/gitconfig; per-machine settings go in ~/.gitconfig.local
 ln -sfn ~/settings/shared/gitconfig ~/.gitconfig
@@ -12,22 +15,14 @@ ln -sfn ~/settings/shared/bottomrc.toml ~/.config/bottom/bottom.toml
 
 ln -sfn ~/settings/default_vimrc ~/.vimrc
 ln -sfn ~/settings/shared/ranger_rc.conf ~/.config/ranger/rc.conf
-mkdir ~/.config
 ln -sfn ~/settings/shared/litecli_config ~/.config/litecli/config
 ln -sfn ~/settings/mac/.xvimrc ~/.xvimrc
 ln -sfn ~/settings/mac/.inputrc ~/.inputrc
-ln -sfn ~/settings/tmuxp ~/.tmuxp
-mkdir ~/.hammerspoon
-mkdir ~/.ssh
-mkdir -p ~/.config/bottom
 
 ln -sfn ~/settings/mac/hammerspoon/init.lua ~/.hammerspoon/init.lua
-mkdir -p ~/.config/atuin
 ln -sfn ~/settings/shared/atuin.toml ~/.config/atuin/config.toml
 ln -sfn ~/settings/mac/.finicky.js  ~/.finicky.js
 ln -sfn ~/settings/shared/ctags ~/.ctags
-ln -sfn ~/settings/shared/.tmux.conf ~/.tmux.conf
-ln -sfn ~/settings/shared/.tmux.conf ~/.tmux/.tmux.conf
 ln -sfn ~/settings/shared/.vimperatorrc ~/.vimperatorrc
 ln -sfn ~/settings/shared/ipython_config.py  ~/.ipython/ipython_config.py
 ln -sfn ~/settings/shared/ipython_config.py  ~/.ipython/profile_default/ipython_config.py
@@ -46,17 +41,14 @@ ln -sfn ~/settings/config/ghostty ~/.config/ghostty
 ln -sfn ~/settings/config/rex ~/.config/rex
 
 # herdr keeps logs/sockets in ~/.config/herdr, so link only the config file
-mkdir -p ~/.config/herdr
 ln -sfn ~/settings/config/herdr/config.toml ~/.config/herdr/config.toml
 
 # Mac goodies
 ln -sfn ~/settings/config/yabai ~/.config/yabai
-mkdir ~/.config/borders
 ln -sfn ~/settings/config/borders/bordersrc ~/.config/borders/bordersrc
 ln -sfn ~/settings/shared/aerospace.toml ~/.aerospace.toml
 #
 # Link to lots of dot files
-mkdir ~/.config/karabiner/
 ln -sfn ~/settings/mac/karabiner.json ~/.config/karabiner/karabiner.json
 ln -sfn ~/settings/mac/multi_keyboard_sync.json ~/.config/karabiner/assets/complex_modifications/multi_keyboard_sync.json
 

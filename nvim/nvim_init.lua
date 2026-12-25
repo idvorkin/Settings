@@ -212,61 +212,37 @@ local function set_term_colors()
 end
 set_term_colors()
 
--- Tig command: Opens tig (text-mode interface for git) in a new tmux window
--- Usage:
---   :Tig          - Opens tig status view
---   :Tig %        - Opens tig for current file
---   :Tig <file>   - Opens tig for specified file
---
--- IMPORTANT: Keep this in sync with tmux command aliases in shared/.tmux.conf
--- The :tig/:Tig tmux commands use the same pattern for consistency
-vim.api.nvim_create_user_command("Tig", function(opts)
-	-- Get current directory
+-- Run a shell command in a new terminal tab; the tab closes when it exits.
+local function terminal_tab(cmd)
 	local cwd = vim.fn.getcwd()
+	vim.cmd("tabnew")
+	local buf = vim.api.nvim_get_current_buf()
+	vim.fn.jobstart(cmd, {
+		term = true,
+		cwd = cwd,
+		on_exit = function()
+			if vim.api.nvim_buf_is_valid(buf) then
+				vim.api.nvim_buf_delete(buf, { force = true })
+			end
+		end,
+	})
+	vim.cmd("startinsert")
+end
 
-	local cmd
-	if opts.args == "" then
-		-- No argument: run tig status
-		cmd = string.format("tmux new-window -c '%s' -n 'tig-status' 'tig status; exit'", cwd)
-	else
-		-- With argument: run tig with the file
-		local file = vim.fn.expand(opts.args)
-		cmd = string.format("tmux new-window -c '%s' -n 'tig' 'tig %s; exit'", cwd, vim.fn.shellescape(file))
-	end
+-- " <file>" for a command's optional file argument (% is the current file)
+local function file_arg(args)
+	return args == "" and "" or " " .. vim.fn.shellescape(vim.fn.expand(args))
+end
 
-	-- Execute the command
-	vim.fn.system(cmd)
+-- :Tig opens tig status; :Tig <file> (or %) opens that file's history
+vim.api.nvim_create_user_command("Tig", function(opts)
+	terminal_tab("tig" .. (opts.args == "" and " status" or file_arg(opts.args)))
 end, { nargs = "?" })
 
--- GitDiff command: Opens git diff in a new tmux window with delta formatting
--- Usage:
---   :GitDiff          - Shows diff for all changes in repository
---   :GitDiff %        - Shows diff for current file only
---   :GitDiff <file>   - Shows diff for specified file
--- Features:
---   - Uses delta for syntax highlighting and better formatting
---   - Opens in dedicated tmux window named 'git-diff'
---   - Press any key to close the diff window ("; read" waits for input)
---
--- IMPORTANT: Keep this in sync with tmux command aliases in shared/.tmux.conf
--- The :gdiff/:Gdiff tmux commands use the same pattern for consistency
+-- :GitDiff shows all changes through delta; :GitDiff <file> (or %) just that file.
+-- Enter closes the tab.
 vim.api.nvim_create_user_command("GitDiff", function(opts)
-	-- Get current directory
-	local cwd = vim.fn.getcwd()
-
-	-- Get the file argument if provided
-	local file = ""
-	if opts.args ~= "" then
-		-- Expand % to current file path
-		file = vim.fn.expand(opts.args)
-		file = " " .. vim.fn.shellescape(file)
-	end
-
-	-- Create tmux window with delta and pane-specific q binding
-	local cmd = string.format("tmux new-window -c '%s' -n 'git-diff' 'git diff%s | delta; read'", cwd, file)
-
-	-- Execute the command
-	vim.fn.system(cmd)
+	terminal_tab("git diff" .. file_arg(opts.args) .. " | delta; read _")
 end, { nargs = "?" })
 
 -- Add Worknotes to read this directory, very common usecase

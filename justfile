@@ -9,14 +9,19 @@ fast-test:
 # All tests
 test:
     @nvim -l nvim/tests/minit.lua
+    ./py/test_chop.py -q
+    ./py/test_dotfiles.py -q
     ./py/test_awake.py -q
     ./py/test_airpods.py -q
     ./py/test_running_servers.py -q
     ./py/test_install_repos.py -q
+    ./py/test_shell_config.py -q
     ./py/test_brew_check.py -q
     ./py/test_lg_display.py -q
     ./mac/test_wispr_hands_free.py -q
     python3 py/test_y_launcher.py
+    ./py/test_gmail_reader.py -q
+    ./claude-docker/test_claude_docker.py -q
     cd rust/tmux_helper && cargo test --quiet
 
 # Install locally and globally
@@ -33,7 +38,7 @@ setup:
     just global-install
     just rinstall
 
-# Install rust tmux helper (skips rebuild if already up-to-date)
+# Install rmux_helper (skips rebuild if already up-to-date)
 rinstall:
     #!/usr/bin/env bash
     set -euo pipefail
