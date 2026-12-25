@@ -705,12 +705,33 @@ def build_pdf_output_path(
     return target_dir / f"{base_name}.pdf"
 
 
-def download_pdf(url: str, output_path: Path, warm_first: bool = True) -> bool:
-    """Download a PDF from a URL to the specified path.
+def save_pdf(content: bytes, output_path: Path, email_id: str) -> Path:
+    """Save a PDF and return where it went, never overwriting a different one.
+
+    Two exports can share a subject; the second gets the email id in its name.
+    """
+    if not content.startswith(b"%PDF"):
+        raise ValueError("the link did not return a PDF (it may have expired)")
+    if output_path.exists() and output_path.read_bytes() != content:
+        output_path = output_path.with_name(
+            f"{output_path.stem}-{email_id[:8]}{output_path.suffix}"
+        )
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    partial = output_path.with_name(output_path.name + ".partial")
+    partial.write_bytes(content)
+    partial.replace(output_path)
+    return output_path
+
+
+def download_pdf(
+    url: str, output_path: Path, email_id: str, warm_first: bool = True
+) -> bool:
+    """Download a PDF from a URL to the specified path (see save_pdf).
 
     Args:
         url: URL to download from
         output_path: Path to save the PDF
+        email_id: Id of the email the link came from
         warm_first: Whether to ping the URL first to warm it up
 
     Returns:
@@ -726,18 +747,7 @@ def download_pdf(url: str, output_path: Path, warm_first: bool = True) -> bool:
         response = requests.get(url, timeout=60, allow_redirects=True)
         response.raise_for_status()
 
-        # Check content type
-        content_type = response.headers.get("content-type", "")
-        if "pdf" not in content_type.lower() and not url.lower().endswith(".pdf"):
-            console.print(
-                f"[yellow]Warning: {output_path.name} Content-Type is '{content_type}', may not be a PDF[/yellow]"
-            )
-
-        # Write the file
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-        with open(output_path, "wb") as f:
-            f.write(response.content)
-
+        output_path = save_pdf(response.content, output_path, email_id)
         file_size = len(response.content)
         console.print(f"[green]Downloaded:[/green] {output_path} ({file_size:,} bytes)")
         return True
@@ -745,7 +755,7 @@ def download_pdf(url: str, output_path: Path, warm_first: bool = True) -> bool:
     except requests.RequestException as e:
         console.print(f"[red]Download failed for {output_path.name}:[/red] {e}")
         return False
-    except IOError as e:
+    except (IOError, ValueError) as e:
         console.print(f"[red]Failed to save {output_path.name}:[/red] {e}")
         return False
 
@@ -1311,7 +1321,7 @@ def notebook(
                 console.print(
                     f"\n[bold]Downloading:[/bold] {pdf_path.name} ({selected_email.subject})"
                 )
-                if download_pdf(selected_url, pdf_path):
+                if download_pdf(selected_url, pdf_path, selected_email.id):
                     success_count += 1
             console.print(
                 f"\n[green]Downloaded {success_count}/{len(selected_urls)} PDFs[/green]"
