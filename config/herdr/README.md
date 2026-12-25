@@ -79,7 +79,7 @@ Ways to fix it, best first:
 
 ## Keybindings
 
-Prefix is `ctrl+a`, matching `shared/.tmux.conf` (herdr's default is `ctrl+b`,
+Prefix is `ctrl+a`, as in the old tmux setup (herdr's default is `ctrl+b`,
 which collides with vi paging). Everything below is set in [`config.toml`](config.toml);
 entries marked ✱ override a herdr default to restore tmux muscle memory.
 
@@ -98,7 +98,7 @@ entries marked ✱ override a herdr default to restore tmux muscle memory.
 
 | Keys             | Action             | tmux                            |
 | ---------------- | ------------------ | ------------------------------- |
-| `prefix+w`       | workspace picker   | `w` → `rmux_helper pick-tui`    |
+| `prefix+w`       | workspace picker   | `w` session picker              |
 | `prefix+(`       | previous workspace | `(` switch-client -p            |
 | `prefix+)`       | next workspace     | `)` switch-client -n            |
 | `prefix+$`       | rename workspace ✱ | `$` rename-session              |
@@ -156,20 +156,20 @@ detected agent, across workspaces, in agent-panel order.
 
 ### Panes
 
-| Keys                         | Action                   | tmux                      |
-| ---------------------------- | ------------------------ | ------------------------- |
-| `prefix+%`                   | split side-by-side ✱     | `%` split-window -h       |
-| `prefix+"`                   | split stacked ✱          | `"` split-window -v       |
-| `prefix+x`                   | close pane               | `x` kill-pane             |
-| `prefix+z`                   | zoom                     | `z` resize-pane -Z        |
-| `prefix+h/j/k/l`             | focus left/down/up/right | vim-style                 |
-| `prefix+o`                   | cycle next pane ✱        | `o` select-pane -t :.+    |
-| `prefix+ctrl+o`              | cycle previous pane      | `C-o` rotate-window       |
-| `prefix+;`                   | last pane ✱              | `;` last-pane             |
-| `prefix+{` / `}`             | swap pane up/down        | `{` / `}` swap-pane       |
-| `prefix+shift+k` / `shift+j` | swap pane up/down        | —                         |
-| `prefix+shift+p`             | rename pane              | —                         |
-| `prefix+/`                   | toggle 1/3–2/3 layout    | `/` → `rmux_helper third` |
+| Keys                         | Action                   | tmux                   |
+| ---------------------------- | ------------------------ | ---------------------- |
+| `prefix+%`                   | split side-by-side ✱     | `%` split-window -h    |
+| `prefix+"`                   | split stacked ✱          | `"` split-window -v    |
+| `prefix+x`                   | close pane               | `x` kill-pane          |
+| `prefix+z`                   | zoom                     | `z` resize-pane -Z     |
+| `prefix+h/j/k/l`             | focus left/down/up/right | vim-style              |
+| `prefix+o`                   | cycle next pane ✱        | `o` select-pane -t :.+ |
+| `prefix+ctrl+o`              | cycle previous pane      | `C-o` rotate-window    |
+| `prefix+;`                   | last pane ✱              | `;` last-pane          |
+| `prefix+{` / `}`             | swap pane up/down        | `{` / `}` swap-pane    |
+| `prefix+shift+k` / `shift+j` | swap pane up/down        | —                      |
+| `prefix+shift+p`             | rename pane              | —                      |
+| `prefix+/`                   | toggle 1/3–2/3 layout    | —                      |
 
 Verified against `herdr pane layout`: `split_vertical` produces a pane to the
 **right** (tmux `%`), `split_horizontal` produces one **below** (tmux `"`). The
@@ -185,8 +185,6 @@ call it out.
 | `prefix+shift+l` | scrollback link picker, 95% × 95%           |
 | `prefix+ctrl+g`  | lazygit popup, 90% × 90%                    |
 | `prefix+ctrl+t`  | `tig status` popup, 90% × 90%               |
-
-Popups mirror the `:tig` / `:gdiff` command aliases in `shared/.tmux.conf`.
 
 ## CLI
 

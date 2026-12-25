@@ -1,11 +1,11 @@
-//! `third` under herdr: toggle even <-> 1/3-2/3 via the herdr CLI.
+//! `third`: toggle even <-> 1/3-2/3 via the herdr CLI.
 //!
-//! Humble-object split (same pattern as agent_continue.rs): `plan_third` is a
+//! Humble-object split: `plan_third` is a
 //! pure decision function over the parsed `herdr pane layout` JSON; the shell
 //! functions that invoke the CLI live at the bottom and stay logic-free.
 
-use crate::mux::{self, PaneEntry, TabLayout};
-use anyhow::{bail, Result};
+use crate::herdr::{self, PaneEntry, TabLayout};
+use anyhow::Result;
 
 pub const THIRD_RATIO: f64 = 1.0 / 3.0;
 pub const EVEN_RATIO: f64 = 0.5;
@@ -68,8 +68,7 @@ pub fn plan_third(layout: &TabLayout) -> ThirdAction {
 }
 
 /// Map a planned action to the exact `herdr` CLI argument vector, or `None`
-/// for `Noop`. Pure and unit-tested independent of any I/O — mirrors
-/// `build_exec_argv` in `agent_continue.rs`.
+/// for `Noop`. Pure and unit-tested independent of any I/O.
 fn action_args(action: &ThirdAction) -> Option<Vec<String>> {
     match action {
         ThirdAction::Split { source_pane } => Some(
@@ -105,19 +104,13 @@ fn action_args(action: &ThirdAction) -> Option<Vec<String>> {
     }
 }
 
-pub fn cmd(command: &str) -> Result<()> {
-    if !command.is_empty() {
-        bail!(
-            "third \"<command>\" is not supported under herdr — use tmux, or herdr's \
-             popup bindings (prefix+ctrl+g lazygit, prefix+ctrl+t tig)"
-        );
-    }
+pub fn cmd() -> Result<()> {
     let caller = std::env::var("HERDR_PANE_ID").ok().filter(|s| !s.is_empty());
-    let layout = mux::fetch_layout(caller.as_deref())?;
+    let layout = herdr::fetch_layout(caller.as_deref())?;
     let action = plan_third(&layout);
     if let Some(args) = action_args(&action) {
         let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
-        mux::herdr_cli(&arg_refs)?;
+        herdr::cli(&arg_refs)?;
     }
     Ok(())
 }
@@ -125,14 +118,14 @@ pub fn cmd(command: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::mux::{Rect, SplitEntry};
+    use crate::herdr::{Rect, SplitEntry};
 
     // Captured verbatim from `herdr pane layout --pane w9:p1` on 2026-08-02.
     const SINGLE_PANE_JSON: &str = r#"{"id":"cli:pane:layout","result":{"layout":{"area":{"height":56,"width":170,"x":18,"y":1},"focused_pane_id":"w9:p1","panes":[{"focused":true,"pane_id":"w9:p1","rect":{"height":56,"width":170,"x":18,"y":1}}],"splits":[],"tab_id":"w9:t1","workspace_id":"w9","zoomed":false},"type":"pane_layout"}}"#;
     const TWO_PANE_THIRD_JSON: &str = r#"{"id":"cli:pane:layout","result":{"layout":{"area":{"height":56,"width":170,"x":18,"y":1},"focused_pane_id":"w9:p1","panes":[{"focused":true,"pane_id":"w9:p1","rect":{"height":56,"width":56,"x":18,"y":1}},{"focused":false,"pane_id":"w9:p2","rect":{"height":56,"width":114,"x":74,"y":1}}],"splits":[{"direction":"right","id":"split_0_root","ratio":0.33,"rect":{"height":56,"width":170,"x":18,"y":1}}],"tab_id":"w9:t1","workspace_id":"w9","zoomed":false},"type":"pane_layout"}}"#;
 
     fn parse(json: &str) -> TabLayout {
-        serde_json::from_str::<crate::mux::LayoutResponse>(json)
+        serde_json::from_str::<crate::herdr::LayoutResponse>(json)
             .expect("layout JSON should parse")
             .result
             .layout
@@ -228,12 +221,6 @@ mod tests {
         let mut layout = two_pane("right", 0.5);
         layout.splits.clear();
         assert!(matches!(plan_third(&layout), ThirdAction::Noop { .. }));
-    }
-
-    #[test]
-    fn command_arg_is_refused_under_herdr() {
-        let err = cmd("tig status").expect_err("command form must be rejected");
-        assert!(err.to_string().contains("not supported under herdr"));
     }
 
     #[test]

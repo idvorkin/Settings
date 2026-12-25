@@ -151,7 +151,7 @@ Superseded by skills — use the skill, not a convention doc:
 ## Collaboration Preferences
 
 - **Multi-task plans use subagent-driven execution with max parallelization.** Batch cohesive tasks that share files into a single implementer dispatch (e.g. all enrichment files in one go); fire spec + quality reviewers in parallel per task; fall back to inline only for trivial touch-ups.
-- **When a popup/TUI bug is reported, reproduce it yourself first** via the backgrounded `tmux display-popup -E "cmd; echo \$? >/tmp/done" &` recipe (see `### Tmux popup/bind-key gotchas`). Don't ask the user to re-test until you've narrowed the failure locally.
+- **When a popup/TUI bug is reported, reproduce it yourself first**. Don't ask the user to re-test until you've narrowed the failure locally.
 
 ## Guardrails
 
@@ -254,126 +254,6 @@ pre-commit run --all-files
 ./bootstrap.sh
 ```
 
-### Adding Tmux Commands
-
-To add new tmux commands via `py/tmux_helper.py`:
-
-1. **Add command function to `py/tmux_helper.py`**:
-
-   ```python
-   @app.command()
-   def command_name():
-       """Description of what the command does"""
-       # Use helper functions for tmux commands
-       result = run_tmux_command(["tmux", "some-command"], capture_output=True)
-       if result:
-           # Process result
-           run_tmux_command(["tmux", "other-command"])
-   ```
-
-   **Available helper functions**:
-   - `run_tmux_command(cmd, capture_output=False)` - Run tmux command with error handling
-   - `get_tmux_option(option)` - Get global tmux option value
-   - `set_tmux_option(option, value)` - Set global tmux option
-   - `ensure_two_panes()` - Ensure at least 2 panes exist, returns `(pane_list, created_new_pane)`
-   - `get_layout_orientation()` - Get current layout orientation (horizontal/vertical)
-   - `process_tree_has_pattern(process_info, patterns)` - Check if pattern exists in process tree
-
-2. **Test the command**: Run `./py/tmux_helper.py command_name` directly and verify behavior with tmux commands like `tmux list-panes`
-
-3. **Add to `shared/.tmux.conf`**:
-
-   a. **Add to help section** (top of file, around lines 7-22):
-
-   ```tmux
-   # Keybindings:
-   #   C-a <key>            - Description of what it does
-   #
-   # Command Aliases (use via C-a : then type command):
-   #   :command_name        - Description of what it does
-   ```
-
-   b. **Add keybinding** (optional, for quick access):
-
-   ```tmux
-   bind-key <key> run-shell "tmux_helper command_name"
-   ```
-
-   c. **Add command alias** (in the command aliases section, around line 214-217):
-
-   ```tmux
-   set -s command-alias[10X] command_name='run-shell "tmux_helper command_name"'
-   ```
-
-   (Increment the number to avoid conflicts)
-
-4. **Reload tmux config**: Press `Prefix + r` or run `tmux source-file ~/.tmux.conf`
-
-**Example**: The `third` command toggles between even and 1/3-2/3 layouts:
-
-- Function at `py/tmux_helper.py:413`
-- Keybinding at `shared/.tmux.conf:207` (`C-a /`)
-- Command alias at `shared/.tmux.conf:217` (`:third`)
-- Help documentation at `shared/.tmux.conf:10-21`
-
-### rmux_helper pick Command
-
-**Location**: `rust/tmux_helper/src/main.rs`
-
-**Purpose**: Fuzzy session/window/pane picker with tree view, replacing tmux-sessionx plugin.
-
-**Commands**:
-
-- `rmux_helper pick-tui` - Native skim-based TUI picker (recommended)
-- `rmux_helper pick` - Uses external fzf-tmux (fallback)
-- `rmux_helper pick-list` - Outputs formatted list (for fzf reload actions)
-
-**Tmux Keybindings** (in `shared/.tmux.conf`):
-
-- `C-a w` - Launch picker popup (`display-popup -E -w 95% -h 95% "rmux_helper pick-tui"`)
-- `C-a C-w` - Built-in tmux tree picker (fallback)
-
-**Picker Keybindings**:
-
-- `C-n/C-p` - Navigate down/up
-- `C-r` - Rename (session if on session line, window otherwise)
-- `C-m` - Move window to different session (shows session picker)
-- `Enter` - Switch to selected pane
-- `Esc` - Cancel
-
-**Display Format** (tree view):
-
-```
-⊟ session_name                              (cyan)
-  ⊡ session:window window_name pane_title │ short_path
-     ^yellow       ^green                   ^dim
-    ⊙ pane_title │ short_path              (magenta, if multiple panes)
-```
-
-**Features**:
-
-- Fuzzy search on all fields (session, window name, pane title, path)
-- Preview pane shows `tmux capture-pane` output (right 50%)
-- ANSI colors via skim 0.20+ with `.ansi(true)`
-- 95% popup overlay via `tmux display-popup`
-
-**Dependencies**:
-
-- `skim = "0.20"` crate (embedded, no external fzf needed for pick-tui)
-- `fzf-tmux` only needed for legacy `pick` command and C-m move action
-
-**Building**:
-
-```bash
-cd rust/tmux_helper
-cargo install --path . --force
-```
-
-### Tmux popup/bind-key gotchas
-
-- **`#{pane_id}` in a `display-popup -E` command argument is NOT reliably format-expanded** from a bind-key context. Don't embed it — resolve at runtime via `tmux display-message -p -t '#{client_active_pane}' '#{pane_id}'` inside the invoked command.
-- **Test a popup-bound TUI non-interactively:** `tmux display-popup -E "cmd; echo \$? >/tmp/done" &; sleep 2; /bin/cat /tmp/done`. No `done` file = TUI alive and blocking on input; anything else = early exit with the captured code.
-
 ## File Organization
 
 ### Python Utilities
@@ -382,7 +262,6 @@ Located in `py/` directory, each with UV shebang and Typer CLI:
 
 - `ai_clip.py` - AI clipboard processing
 - `gmail_to_todoist.py` - Gmail integration
-- `tmux_helper.py` - Tmux utilities
 - `gpt.py` - OpenAI API wrapper
 
 ### Conventions Directory
@@ -401,7 +280,7 @@ The `zz-chop-conventions/` directory contains shared conventions that should be 
 This repository implements infrastructure-as-code principles with:
 
 - Platform-specific configurations in dedicated directories (`/mac`, `/windows`, `/alpine`)
-- Shared configurations in `/shared` (git, zsh, tmux, ssh)
+- Shared configurations in `/shared` (git, zsh, ssh)
 - Application configs in `/config` (cursor, bat, yazi, mpv, etc.)
 - Neovim configuration in `/nvim` with Lua-based plugin management
 - Workflow templates and AI rules in `/xnotes`

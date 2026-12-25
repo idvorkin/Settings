@@ -22,7 +22,7 @@ RUN brew install zsh tmux neovim git
 RUN sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" "" --unattended
 
 # Create necessary directories for bootstrap
-RUN mkdir -p ~/.config ~/.vim/bundle ~/.tmux/plugins ~/.ipython/profile_default
+RUN mkdir -p ~/.config ~/.vim/bundle ~/.ipython/profile_default
 
 # Run bootstrap from settings repo to link all config files
 RUN cd ~/settings && bash bootstrap.sh
@@ -82,7 +82,7 @@ RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
 # Add cargo to PATH
 ENV PATH="/home/developer/.cargo/bin:${PATH}"
 
-# Build and install rmux_helper (tmux picker/helper)
+# Build and install rmux_helper (Herdr helper)
 RUN cd ~/settings/rust/tmux_helper && \
     ~/.cargo/bin/cargo build --release && \
     ~/.cargo/bin/cargo install --path . --force

@@ -17,7 +17,7 @@ review:
   path_instructions:
     - path: "shared/**"
       instructions: |
-        Many files here (gitconfig, .tmux.conf, atuin.toml, ...) are symlinked into $HOME,
+        Many files here (gitconfig, tigrc, atuin.toml, ...) are symlinked into $HOME,
         so an edit to one is live on every machine that links it, with no build step; others
         need a step (terminfo needs `tic`, zsh_include.sh needs a new shell). bootstrap.sh is
         the Mac setup; Alpine and WSL link only selected files (README). Files other OSes use

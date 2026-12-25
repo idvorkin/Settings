@@ -479,8 +479,6 @@ function safe_init()
 
     export EDITOR=nvim
     PATH+=:~/.local/bin:~/.cargo/bin
-    alias tam='tmux attach-session -t main || tmux new-session -s main'
-    alias tas='tmux attach-session -t servers || tmux new-session -s servers'
     #
     # Set alias that are always better
     alias_if_exists cat bat
@@ -739,7 +737,6 @@ alias pbp='pbpaste'
 # Use rich markdown pager
 alias rmp='rich - -m'
 
-alias tmuxp="~/.local/bin/tmuxp"
 alias mb="pbpaste | sed  's!idvork.in/!idvorkin.azurewebsites.net/!'| sed 's!#!/!' | pbcopy"
 
 if [[ "$(uname -a)" =~ "microsoft" ]]; then
@@ -786,7 +783,6 @@ export CARGO_TARGET_DIR="$HOME/.cache/cargo-target"
 # Man, what a PITA
 
 #  shared zsh settings to be sourced
-# TMUX attach
 
 # I'm not sure why, but ruby can't find the linuxbrew path
 # export LD_LIBRARY_PATH=/home/linuxbrew/.linuxbrew/lib:/opt/homebrew/lib

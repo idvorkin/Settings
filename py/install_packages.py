@@ -90,7 +90,7 @@ def install(
             failed_tools.append((tool_name, description))
             console.print(f"  [red]✗[/red] {tool_name} - Failed to install")
 
-    # Install local idvorkin_scripts package editably (provides rbv, y, a, tmux_helper, etc.)
+    # Install local idvorkin_scripts package editably (provides rbv, y, a, etc.)
     py_dir = Path(__file__).resolve().parent
     console.print(
         f"\n[yellow]Installing local idvorkin_scripts (editable) from {py_dir}...[/yellow]"

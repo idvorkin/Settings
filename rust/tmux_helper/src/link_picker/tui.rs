@@ -1,7 +1,6 @@
 //! Ratatui TUI for the link picker. See spec §Layout & Display and §Navigation.
 
 use crate::link_picker::detect::{Category, GhState, Row};
-use crate::mux::Multiplexer;
 use ansi_to_tui::IntoText;
 use anyhow::Result;
 use crossterm::{
@@ -26,8 +25,6 @@ pub enum Action {
     Yank(Row),
     Open(Row),
     GhWeb(Row),
-    Ssh(Row),
-    SwapToPickTui,
 }
 
 /// Where the scrollback came from, for the empty-state message. Populated by
@@ -80,11 +77,10 @@ struct App {
     horizontal: bool,
     show_help: bool,
     action: Option<Action>,
-    mux: Multiplexer,
 }
 
 impl App {
-    fn new(rows: Vec<Row>, mux: Multiplexer) -> Self {
+    fn new(rows: Vec<Row>) -> Self {
         let mut app = Self {
             rows,
             filtered: Vec::new(),
@@ -95,7 +91,6 @@ impl App {
             horizontal: true,
             show_help: false,
             action: None,
-            mux,
         };
         app.rebuild_filter();
         app
@@ -172,7 +167,7 @@ fn sentinel_to_category(s: usize) -> Option<Category> {
 
 // ----- Filter tokenization (see spec §Filtering semantics, Divergence 1 & 2) -----
 
-/// Divergence 1 from pick-tui: multi-digit tokens are NOT split per-digit,
+/// Divergence 1: multi-digit tokens are NOT split per-digit,
 /// because splitting would cause PR-number matches to misfire.
 pub(crate) fn tokenize(query: &str) -> Vec<String> {
     let mut out = Vec::new();
@@ -305,10 +300,6 @@ mod help_overlay_tests {
     use super::*;
 
     fn app_with_one_row() -> App {
-        app_with_mux(Multiplexer::Tmux)
-    }
-
-    fn app_with_mux(mux: Multiplexer) -> App {
         let row = Row {
             category: Category::Server,
             canonical: "c-5001".into(),
@@ -319,7 +310,7 @@ mod help_overlay_tests {
             count: 1,
             most_recent_line: 0,
         };
-        App::new(vec![row], mux)
+        App::new(vec![row])
     }
 
     #[test]
@@ -410,29 +401,13 @@ mod help_overlay_tests {
     }
 
     #[test]
-    fn f2_while_help_shown_dismisses_help_not_swaps() {
-        // Same airtightness contract for F2: must dismiss help first,
-        // not punch through to the pick-tui swap. Otherwise pressing F2
-        // while help is shown would leak the swap action and tear down
-        // the TUI mid-help-display.
-        let mut app = app_with_one_row();
-        app.show_help = true;
-        handle_key(&mut app, KeyModifiers::NONE, KeyCode::F(2));
-        assert!(!app.show_help, "F2 dismisses help modal");
-        assert!(
-            app.action.is_none(),
-            "F2 on help overlay does NOT fire SwapToPickTui"
-        );
-    }
-
-    #[test]
-    fn help_text_documents_every_actionable_key_under_tmux() {
+    fn help_text_documents_every_actionable_key() {
         // If someone removes a documented key's mention from help_lines,
         // this test fires. It does NOT enforce the inverse direction
         // (adding a brand-new handler still requires updating the needle
         // list below) — that's a harder coupling to automate without
         // parsing handle_key's source.
-        let body: String = help_lines(Multiplexer::Tmux)
+        let body: String = help_lines()
             .iter()
             .flat_map(|l| l.spans.iter().map(|s| s.content.to_string()))
             .collect::<Vec<_>>()
@@ -440,64 +415,18 @@ mod help_overlay_tests {
         for needle in [
             "Enter",
             "Esc",
-            "F2",
             "C-c",
             "C-l",
             "y",
             "o",
             "g",
-            "s",
             "Backspace",
             "drill",
             "yank",
-            "ssh",
         ] {
             assert!(
                 body.contains(needle),
                 "help panel must document `{needle}` — got:\n{body}"
-            );
-        }
-    }
-
-    #[test]
-    fn help_text_omits_tmux_only_keys_under_herdr() {
-        // Inverse of the above: under herdr, `s` types into the query and
-        // `F2` is inert, so the overlay must not tell the user those keys
-        // fire an action. The Enter line must also stop claiming ssh
-        // behavior, since Server/Ip rows default to Yank under herdr.
-        let body: String = help_lines(Multiplexer::Herdr)
-            .iter()
-            .flat_map(|l| l.spans.iter().map(|s| s.content.to_string()))
-            .collect::<Vec<_>>()
-            .join(" ");
-        assert!(
-            !body.contains("F2"),
-            "herdr help must not mention F2 (inert there) — got:\n{body}"
-        );
-        assert!(
-            !body.contains("ssh to a server"),
-            "herdr help must not tell the user `s` forces ssh — got:\n{body}"
-        );
-        assert!(
-            !body.contains("ssh server or IP"),
-            "herdr help Enter line must not claim ssh-on-Enter behavior — got:\n{body}"
-        );
-        // Still documents everything that DOES work under herdr.
-        for needle in [
-            "Enter",
-            "Esc",
-            "C-c",
-            "C-l",
-            "y",
-            "o",
-            "g",
-            "Backspace",
-            "drill",
-            "yank",
-        ] {
-            assert!(
-                body.contains(needle),
-                "herdr help panel must still document `{needle}` — got:\n{body}"
             );
         }
     }
@@ -616,46 +545,6 @@ mod help_overlay_tests {
         assert!(painted.contains("w9:p1"), "{painted}");
     }
 
-    #[test]
-    fn hint_bar_shows_f2_sess_under_tmux() {
-        use ratatui::backend::TestBackend;
-        let mut app = app_with_mux(Multiplexer::Tmux);
-        let backend = TestBackend::new(120, 40);
-        let mut terminal = Terminal::new(backend).unwrap();
-        terminal.draw(|f| draw(f, &mut app)).unwrap();
-        let rendered: String = terminal
-            .backend()
-            .buffer()
-            .content()
-            .iter()
-            .map(|cell| cell.symbol())
-            .collect();
-        assert!(
-            rendered.contains("F2:sess"),
-            "tmux hint bar must advertise F2:sess; got buffer:\n{rendered}"
-        );
-    }
-
-    #[test]
-    fn hint_bar_omits_f2_sess_under_herdr() {
-        use ratatui::backend::TestBackend;
-        let mut app = app_with_mux(Multiplexer::Herdr);
-        let backend = TestBackend::new(120, 40);
-        let mut terminal = Terminal::new(backend).unwrap();
-        terminal.draw(|f| draw(f, &mut app)).unwrap();
-        let rendered: String = terminal
-            .backend()
-            .buffer()
-            .content()
-            .iter()
-            .map(|cell| cell.symbol())
-            .collect();
-        assert!(
-            !rendered.contains("F2:sess"),
-            "herdr hint bar must NOT advertise F2:sess (F2 is inert there); got buffer:\n{rendered}"
-        );
-    }
-
     fn server_row() -> Row {
         Row {
             category: Category::Server,
@@ -670,21 +559,13 @@ mod help_overlay_tests {
     }
 
     #[test]
-    fn server_row_defaults_to_ssh_under_tmux() {
-        assert!(matches!(
-            default_action(&server_row(), Multiplexer::Tmux),
-            Action::Ssh(_)
-        ));
-    }
-
-    #[test]
-    fn server_row_defaults_to_yank_under_herdr() {
-        // Ssh is not offered under herdr, so Enter on a host must copy it
-        // rather than silently doing nothing.
-        assert!(matches!(
-            default_action(&server_row(), Multiplexer::Herdr),
-            Action::Yank(_)
-        ));
+    fn server_row_always_defaults_to_yank() {
+        for is_mac in [true, false] {
+            assert!(matches!(
+                default_action_on(&server_row(), is_mac),
+                Action::Yank(_)
+            ));
+        }
     }
 
     fn link_row() -> Row {
@@ -702,26 +583,16 @@ mod help_overlay_tests {
 
     #[test]
     fn link_row_defaults_to_open_on_mac() {
-        for mux in [Multiplexer::Tmux, Multiplexer::Herdr] {
-            assert!(matches!(
-                default_action_on(&link_row(), mux, true),
-                Action::Open(_)
-            ));
-        }
+        assert!(matches!(
+            default_action_on(&link_row(), true),
+            Action::Open(_)
+        ));
     }
 
     #[test]
     fn link_row_defaults_to_yank_off_mac() {
         assert!(matches!(
-            default_action_on(&link_row(), Multiplexer::Tmux, false),
-            Action::Yank(_)
-        ));
-    }
-
-    #[test]
-    fn server_row_never_opens_on_mac() {
-        assert!(matches!(
-            default_action_on(&server_row(), Multiplexer::Herdr, true),
+            default_action_on(&link_row(), false),
             Action::Yank(_)
         ));
     }
@@ -741,26 +612,24 @@ mod help_overlay_tests {
 
     #[test]
     fn command_row_always_defaults_to_yank() {
-        for mux in [Multiplexer::Tmux, Multiplexer::Herdr] {
-            for is_mac in [true, false] {
-                assert!(matches!(
-                    default_action_on(&command_row(), mux, is_mac),
-                    Action::Yank(_)
-                ));
-            }
+        for is_mac in [true, false] {
+            assert!(matches!(
+                default_action_on(&command_row(), is_mac),
+                Action::Yank(_)
+            ));
         }
     }
 
     #[test]
     fn o_key_does_not_open_a_command() {
-        let mut app = App::new(vec![command_row()], Multiplexer::Herdr);
+        let mut app = App::new(vec![command_row()]);
         handle_key(&mut app, KeyModifiers::NONE, KeyCode::Char('o'));
         assert!(app.action.is_none());
     }
 
     #[test]
     fn enter_on_command_row_yanks_it() {
-        let mut app = App::new(vec![command_row()], Multiplexer::Herdr);
+        let mut app = App::new(vec![command_row()]);
         handle_key(&mut app, KeyModifiers::NONE, KeyCode::Enter);
         match app.action {
             Some(Action::Yank(row)) => assert_eq!(row.canonical, "bash ~/gits/settings/apply.sh"),
@@ -769,59 +638,32 @@ mod help_overlay_tests {
     }
 
     #[test]
-    fn s_key_types_into_the_query_under_herdr() {
-        // Under tmux `s` fires Ssh; under herdr it must fall through to the
-        // generic character arm so `s` is usable as a search character.
-        let mut app = App::new(vec![server_row()], Multiplexer::Herdr);
-        handle_key(&mut app, KeyModifiers::NONE, KeyCode::Char('s'));
-        assert!(app.action.is_none(), "must not fire an action under herdr");
-        assert_eq!(app.query, "s", "must type into the search query instead");
-    }
-
-    #[test]
-    fn s_key_fires_ssh_under_tmux() {
-        let mut app = App::new(vec![server_row()], Multiplexer::Tmux);
-        handle_key(&mut app, KeyModifiers::NONE, KeyCode::Char('s'));
-        assert!(matches!(app.action, Some(Action::Ssh(_))));
-        assert!(app.query.is_empty(), "must not also type into the query");
-    }
-
-    #[test]
-    fn s_key_types_into_the_query_on_rows_that_are_not_hosts() {
-        for row in [command_row(), link_row()] {
-            let mut app = App::new(vec![row], Multiplexer::Tmux);
+    fn s_key_types_into_the_query_on_every_row() {
+        for row in [server_row(), command_row(), link_row()] {
+            let mut app = App::new(vec![row]);
             handle_key(&mut app, KeyModifiers::NONE, KeyCode::Char('s'));
             assert!(app.action.is_none());
             assert_eq!(app.query, "s");
         }
     }
-
-    #[test]
-    fn f2_is_inert_under_herdr() {
-        // herdr's own prefix+w is the session picker; swapping to pick-tui
-        // would exec a tmux-only TUI.
-        let mut app = App::new(vec![server_row()], Multiplexer::Herdr);
-        handle_key(&mut app, KeyModifiers::NONE, KeyCode::F(2));
-        assert!(app.action.is_none());
-    }
 }
 
 // ----- Run loop + rendering -----
 
-pub fn run(rows: Vec<Row>, mux: Multiplexer, source: &Source) -> Result<Action> {
+pub fn run(rows: Vec<Row>, source: &Source) -> Result<Action> {
     enable_raw_mode()?;
     let mut stdout = io::stdout();
     execute!(stdout, EnterAlternateScreen)?;
     let backend = CrosstermBackend::new(stdout);
     let mut terminal = Terminal::new(backend)?;
 
-    let mut app = App::new(rows, mux);
+    let mut app = App::new(rows);
 
     // First draw so the terminal is in its intended state, then drain any
-    // queued events. Tmux popups inject terminal-state responses (cursor
+    // queued events. Popups inject terminal-state responses (cursor
     // position, device attributes, focus events) shortly after the pty comes
     // up, and crossterm's parser can treat some of these as key events. Poll
-    // with a longer window than picker.rs's 1ms to catch late arrivals.
+    // with a 5ms window to catch late arrivals.
     // Everything between enable_raw_mode and the cleanup below runs inside
     // this closure so that a `?` cannot escape with the terminal still in
     // raw mode and the alternate screen. Bailing out there would hand the
@@ -908,22 +750,16 @@ fn draw(f: &mut Frame, app: &mut App) {
         .split(area);
 
     // Top bar with breadcrumb or flat hints.
-    let sess_hint = if app.mux == Multiplexer::Tmux {
-        " F2:sess"
-    } else {
-        ""
-    };
     let top = if let Some(cat) = app.drilled_in {
         format!(
-            "pick> {}_  │ Links › {}  │ ↑↓ Enter:act ←:back ?:help{}",
+            "pick> {}_  │ Links › {}  │ ↑↓ Enter:act ←:back ?:help",
             app.query,
-            cat.display(),
-            sess_hint
+            cat.display()
         )
     } else {
         format!(
-            "pick> {}_  │ ↑↓ Enter:act →:drill y:yank o:open g:gh ?:help{}",
-            app.query, sess_hint
+            "pick> {}_  │ ↑↓ Enter:act →:drill y:yank o:open g:gh ?:help",
+            app.query
         )
     };
     f.render_widget(
@@ -969,19 +805,13 @@ fn draw(f: &mut Frame, app: &mut App) {
 
     // Help overlay (modal): render last so it paints on top of the list/preview.
     if app.show_help {
-        draw_help_overlay(f, area, app.mux);
+        draw_help_overlay(f, area);
     }
 }
 
 /// Build the help overlay content. Pulled out so the exact key list is easy
 /// to eyeball and keep in sync with `handle_key`.
-///
-/// `mux`-aware: `s` (ssh) and `F2` (swap to pick-tui) are tmux-only —
-/// under herdr `s` falls through to the query filter and `F2` is inert, so
-/// documenting them there would tell the user to press a key that either
-/// types into the search box or does nothing. The `Enter` line likewise
-/// describes tmux's ssh-on-Server/Ip default vs. herdr's yank-only default.
-fn help_lines(mux: Multiplexer) -> Vec<Line<'static>> {
+fn help_lines() -> Vec<Line<'static>> {
     let hdr = Style::default()
         .fg(Color::LightCyan)
         .add_modifier(Modifier::BOLD);
@@ -997,9 +827,13 @@ fn help_lines(mux: Multiplexer) -> Vec<Line<'static>> {
         ])
     };
 
-    let is_tmux = mux == Multiplexer::Tmux;
+    let enter_help = if cfg!(target_os = "macos") {
+        "default: open URL / yank server or IP"
+    } else {
+        "default: yank URL / server / IP via OSC 52"
+    };
 
-    let mut lines = vec![
+    vec![
         Line::from(Span::styled("Navigation", hdr)),
         kv("↑ ↓ / C-p C-n", "move selection (headers selectable)"),
         kv("→ / Enter", "drill into category header"),
@@ -1007,40 +841,26 @@ fn help_lines(mux: Multiplexer) -> Vec<Line<'static>> {
         kv("1 – 9", "jump into Nth non-empty category (empty query)"),
         Line::from(""),
         Line::from(Span::styled("Actions (empty query)", hdr)),
-    ];
-    let enter_help = match (cfg!(target_os = "macos"), is_tmux) {
-        (true, true) => "default: open URL / ssh server or IP",
-        (true, false) => "default: open URL / yank server or IP",
-        (false, true) => "default: yank URL / ssh server or IP",
-        (false, false) => "default: yank URL / server / IP via OSC 52",
-    };
-    lines.push(kv("Enter", enter_help));
-    lines.push(kv("", "commands: always copy, never run or open"));
-    lines.push(kv("y", "yank canonical via OSC 52"));
-    lines.push(kv("o", "open / xdg-open in browser (not commands)"));
-    lines.push(kv("g", "gh view --web (GitHub rows only)"));
-    if is_tmux {
-        lines.push(kv("s", "ssh to a server or IP in a new tmux window"));
-    }
-    lines.push(Line::from(""));
-    lines.push(Line::from(Span::styled("Filter", hdr)));
-    lines.push(kv("a – z 0 – 9", "type into filter query"));
-    lines.push(kv("Backspace", "delete last character"));
-    lines.push(kv("C-c", "clear query (or quit if empty)"));
-    lines.push(Line::from(""));
-    lines.push(Line::from(Span::styled("Display & picker swap", hdr)));
-    lines.push(kv("C-l", "toggle horizontal/vertical split"));
-    if is_tmux {
-        lines.push(kv("F2", "swap to rmux_helper pick-tui (session picker)"));
-    }
-    lines.push(kv("? / F1", "toggle this help overlay"));
-    lines.push(Line::from(""));
-    lines.push(Line::from(Span::styled("  Press any key to dismiss.", dim)));
-
-    lines
+        kv("Enter", enter_help),
+        kv("", "commands: always copy, never run or open"),
+        kv("y", "yank canonical via OSC 52"),
+        kv("o", "open / xdg-open in browser (not commands)"),
+        kv("g", "gh view --web (GitHub rows only)"),
+        Line::from(""),
+        Line::from(Span::styled("Filter", hdr)),
+        kv("a – z 0 – 9", "type into filter query"),
+        kv("Backspace", "delete last character"),
+        kv("C-c", "clear query (or quit if empty)"),
+        Line::from(""),
+        Line::from(Span::styled("Display", hdr)),
+        kv("C-l", "toggle horizontal/vertical split"),
+        kv("? / F1", "toggle this help overlay"),
+        Line::from(""),
+        Line::from(Span::styled("  Press any key to dismiss.", dim)),
+    ]
 }
 
-fn draw_help_overlay(f: &mut Frame, area: Rect, mux: Multiplexer) {
+fn draw_help_overlay(f: &mut Frame, area: Rect) {
     let popup = centered_rect(70, 80, area);
     // Clear under the popup so the list/preview don't bleed through.
     f.render_widget(Clear, popup);
@@ -1048,7 +868,7 @@ fn draw_help_overlay(f: &mut Frame, area: Rect, mux: Multiplexer) {
         .borders(Borders::ALL)
         .title(" Help — pick-links ")
         .style(Style::default().fg(Color::LightYellow));
-    let para = Paragraph::new(help_lines(mux))
+    let para = Paragraph::new(help_lines())
         .block(block)
         .wrap(Wrap { trim: false });
     f.render_widget(para, popup);
@@ -1166,11 +986,6 @@ fn preview_for_selection(app: &App) -> Text<'static> {
         .unwrap_or_else(|_| Text::raw(body))
 }
 
-/// Rows `ssh` makes sense for.
-fn is_host(row: &Row) -> bool {
-    matches!(row.category, Category::Server | Category::Ip)
-}
-
 fn handle_key(app: &mut App, mods: KeyModifiers, code: KeyCode) {
     // Help overlay is modal: any key dismisses it, consuming that key so it
     // can't double as navigation, action, or query input. Must be the first
@@ -1221,9 +1036,6 @@ fn handle_key(app: &mut App, mods: KeyModifiers, code: KeyCode) {
             }
         }
         KeyCode::Enter => app.on_enter(),
-        KeyCode::F(2) if app.mux == Multiplexer::Tmux => {
-            app.action = Some(Action::SwapToPickTui)
-        }
         KeyCode::Backspace => {
             app.query.pop();
             app.rebuild_filter();
@@ -1269,14 +1081,6 @@ fn handle_key(app: &mut App, mods: KeyModifiers, code: KeyCode) {
                     app.action = Some(Action::GhWeb(row));
                 }
             }
-        }
-        KeyCode::Char('s')
-            if mods.is_empty()
-                && app.query.is_empty()
-                && app.mux == Multiplexer::Tmux
-                && app.selected_leaf().is_some_and(|r| is_host(&r)) =>
-        {
-            app.action = app.selected_leaf().map(Action::Ssh);
         }
         KeyCode::Char(c) if c.is_ascii_graphic() || c == ' ' => {
             app.query.push(c);
@@ -1344,25 +1148,21 @@ impl App {
         }
         // Leaf: default action
         let row = self.rows[idx].clone();
-        self.action = Some(default_action(&row, self.mux));
+        self.action = Some(default_action(&row));
     }
 }
 
 /// Default Enter action per category (see spec §Actions → Default).
-/// Under herdr, Server/Ip rows fall back to Yank — the Ssh action is
-/// tmux-only, and a dead Enter key would be worse than copying the host.
-/// On macOS a browser is right there, so links open instead of yanking;
+/// Server/Ip rows always yank the host. On macOS a browser is right there, so links open instead of yanking;
 /// elsewhere (e.g. the devvm) `open` has nowhere to go, so links yank.
 /// Command rows always yank: the point is to paste them, never run them.
-pub(crate) fn default_action(row: &Row, mux: Multiplexer) -> Action {
-    default_action_on(row, mux, cfg!(target_os = "macos"))
+fn default_action(row: &Row) -> Action {
+    default_action_on(row, cfg!(target_os = "macos"))
 }
 
-fn default_action_on(row: &Row, mux: Multiplexer, is_mac: bool) -> Action {
+fn default_action_on(row: &Row, is_mac: bool) -> Action {
     match row.category {
-        Category::Command => Action::Yank(row.clone()),
-        Category::Server | Category::Ip if mux == Multiplexer::Tmux => Action::Ssh(row.clone()),
-        Category::Server | Category::Ip => Action::Yank(row.clone()),
+        Category::Command | Category::Server | Category::Ip => Action::Yank(row.clone()),
         _ if is_mac => Action::Open(row.clone()),
         _ => Action::Yank(row.clone()),
     }

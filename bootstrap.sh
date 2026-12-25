@@ -3,7 +3,6 @@
 
 # load up the git repo's for plugin managers
 git clone https://github.com/VundleVim/Vundle.vim.git ~/.vim/bundle/Vundle.vim
-git clone https://github.com/tmux-plugins/tpm ~/.tmux/plugins/tpm
 
 # ~/.gitconfig is a link to shared/gitconfig; per-machine settings go in ~/.gitconfig.local
 ln -sfn ~/settings/shared/gitconfig ~/.gitconfig
@@ -16,7 +15,6 @@ mkdir ~/.config
 ln -sfn ~/settings/shared/litecli_config ~/.config/litecli/config
 ln -sfn ~/settings/mac/.xvimrc ~/.xvimrc
 ln -sfn ~/settings/mac/.inputrc ~/.inputrc
-ln -sfn ~/settings/tmuxp ~/.tmuxp
 mkdir ~/.hammerspoon
 mkdir ~/.ssh
 mkdir -p ~/.config/bottom
@@ -26,8 +24,6 @@ mkdir -p ~/.config/atuin
 ln -sfn ~/settings/shared/atuin.toml ~/.config/atuin/config.toml
 ln -sfn ~/settings/mac/.finicky.js  ~/.finicky.js
 ln -sfn ~/settings/shared/ctags ~/.ctags
-ln -sfn ~/settings/shared/.tmux.conf ~/.tmux.conf
-ln -sfn ~/settings/shared/.tmux.conf ~/.tmux/.tmux.conf
 ln -sfn ~/settings/shared/.vimperatorrc ~/.vimperatorrc
 ln -sfn ~/settings/shared/ipython_config.py  ~/.ipython/ipython_config.py
 ln -sfn ~/settings/shared/ipython_config.py  ~/.ipython/profile_default/ipython_config.py

@@ -33,7 +33,7 @@ setup:
     just global-install
     just rinstall
 
-# Install rust tmux helper (skips rebuild if already up-to-date)
+# Install rmux_helper (skips rebuild if already up-to-date)
 rinstall:
     #!/usr/bin/env bash
     set -euo pipefail
