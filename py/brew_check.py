@@ -60,7 +60,6 @@ MAC_FORMULA_CATEGORIES: list[tuple[str, list[str]]] = [
     ("Mac Window Mgmt", "jordanbaird-ice asmvik/formulae/yabai".split()),
     ("Igor's Tools", "idvorkin/tap/no-mistakes idvorkin/tap/lavish-axi idvorkin/tap/treehouse".split()),
     ("Mac Media", ["pngpaste"]),
-    ("Mac Display", ["betterdisplaycli"]),  # lg-watchdog.sh and the lg-* helpers
     ("Mac iOS Dev", "xcodegen swiftlint xcbeautify libimobiledevice mas xcodes aria2 watchman".split()),
 ]
 
@@ -72,8 +71,7 @@ CASK_CATEGORIES: list[tuple[str, list[str]]] = [
     ("Dev", "codex orbstack".split()),  # Claude Code: native installer (CLAUDE_CODE_INSTALL)
     ("Video", "losslesscut capcut cap".split()),  # Cap: screen recorder, screen + camera as separate files
     ("Communication", "signal tailscale-app".split()),
-    ("Display", ["betterdisplay"]),
-    ("Utilities", "the-unarchiver keycastr kindavim calibre".split()),
+    ("Utilities", "the-unarchiver keycastr calibre".split()),
     ("Fonts", ["font-hack-nerd-font"]),
 ]
 
@@ -87,7 +85,6 @@ MAS_APPS: list[tuple[str, int]] = [
     ("Telegram Lite", 946399090),
     ("TestFlight", 899247664),
     ("CapCut", 1500855883),
-    ("Flow", 1423210932),
 ]
 
 # Global npm packages
