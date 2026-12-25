@@ -1157,7 +1157,7 @@ def rebuild(
         True, "--no-cache/--cache", help="Build without using cache"
     ),
     image_tag: str = typer.Option(
-        "dev", "--tag", "-t", help="Image tag to build (dev, minimal, claude)"
+        "dev", "--tag", "-t", help="Image tag to build (dev, minimal)"
     ),
 ):
     """Force rebuild the Docker image"""
@@ -1169,7 +1169,6 @@ def rebuild(
     build_scripts = {
         "dev": "build-dev.sh",
         "minimal": "build-minimal.sh",
-        "claude": "build-claude.sh",
     }
 
     if image_tag not in build_scripts:
@@ -1204,7 +1203,7 @@ def rebuild(
             f"\n[green]✓ Successfully rebuilt claude-docker:{image_tag}[/green]"
         )
         console.print(
-            f"[dim]You can now create a container with: ./run-docker.py create claude-docker:{image_tag}[/dim]"
+            f"[dim]You can now create a container with: ./claude-docker.py create claude-docker:{image_tag}[/dim]"
         )
     else:
         console.print(

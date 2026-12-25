@@ -38,17 +38,8 @@ export PATH="/opt/homebrew/lib/ruby/gems/4.0.0/bin:$PATH"
 
 ### Python Environment Setup
 
-Python tools are managed via UV for speed and consistency:
-
-```bash
-# Install UV
-brew install uv
-
-# Install Python development tools
-uv tool install --force ruff
-uv tool install --force black
-uv tool install --force mypy
-```
+Python tools are managed via UV (`brew install uv`). `py/install_packages.py install`
+installs the CLIs in `py/` plus the third-party tools listed at the top of that file.
 
 ## Python Development Conventions
 
@@ -234,8 +225,8 @@ If the check prints `devvm`, the following non-obvious constraints apply. If it 
 # Run tests
 just test
 
-# Install/update dependencies
-uv sync
+# Install/update the py/ CLIs
+just global-install
 
 # Run pre-commit checks
 pre-commit run --all-files
@@ -246,17 +237,7 @@ pre-commit run --all-files
 
 ## File Organization
 
-### Python Utilities
-
-Located in `py/` directory, each with UV shebang and Typer CLI:
-
-- `ai_clip.py` - AI clipboard processing
-- `gmail_to_todoist.py` - Gmail integration
-- `gpt.py` - OpenAI API wrapper
-
-### Conventions Directory
-
-The `zz-chop-conventions/` directory contains shared conventions that should be followed across all projects.
+`py/` holds the Python CLIs, each with a UV shebang and Typer. `py/pyproject.toml` lists the ones installed as commands.
 
 ## Important Warnings
 
@@ -271,9 +252,8 @@ This repository implements infrastructure-as-code principles with:
 
 - Platform-specific configurations in dedicated directories (`/mac`, `/windows`, `/alpine`)
 - Shared configurations in `/shared` (git, zsh, ssh)
-- Application configs in `/config` (cursor, bat, yazi, mpv, etc.)
+- Application configs in `/config` (herdr, ghostty, bat, yazi, mpv, etc.)
 - Neovim configuration in `/nvim` with Lua-based plugin management
-- Workflow templates and AI rules in `/xnotes`
 
 <!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:970c3bf2 -->
 
