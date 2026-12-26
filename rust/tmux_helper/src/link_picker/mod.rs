@@ -174,11 +174,25 @@ fn gh_web(row: &detect::Row) -> Result<()> {
     Ok(())
 }
 
+/// Build the argv for the ssh window. The host came off the screen, so it is
+/// its own argument: tmux runs a multi-argument command without a shell.
+fn ssh_window_args<'a>(host: &'a str, pane_id: &'a str) -> [&'a str; 8] {
+    [
+        "new-window",
+        "-t",
+        pane_id,
+        "-c",
+        "#{pane_current_path}",
+        "ssh",
+        "--",
+        host,
+    ]
+}
+
 fn ssh_host(row: &detect::Row, pane_id: &str) -> Result<()> {
     // Use tmux new-window in the originating pane's session.
-    let host_arg = format!("ssh {}", row.canonical);
     let status = Command::new("tmux")
-        .args(["new-window", "-t", pane_id, "-c", "#{pane_current_path}", &host_arg])
+        .args(ssh_window_args(&row.canonical, pane_id))
         .status()?;
     if !status.success() {
         return Err(anyhow!(
@@ -447,6 +461,12 @@ fn capture_pane(pane_id: &str) -> Result<String> {
 #[cfg(test)]
 mod orchestration_tests {
     use super::*;
+
+    #[test]
+    fn ssh_host_is_a_separate_argument() {
+        let args = ssh_window_args("a; b", "%1");
+        assert_eq!(args[5..], ["ssh", "--", "a; b"]);
+    }
 
     #[test]
     fn parses_json_output_from_fake_scrollback() {

@@ -73,14 +73,14 @@ Default `Enter` (on leaf):
 
 - Commands → OSC 52 yank, under every backend and OS. A command is copied to paste, never run and never opened.
 - URL categories → **on macOS builds**: `open` (same as `o`), under both tmux and herdr. **Elsewhere** (e.g. the Linux devvm, which has no local browser): OSC 52 yank + print URL to stdout
-- Servers / IPs → **under tmux**: `tmux new-window -t "$pane_id" -c '#{pane_current_path}' "ssh <host>"`. **Under herdr**: `Ssh` is not offered (opening a tmux window isn't meaningful there), so these rows default to the same OSC 52 yank as URL categories — a dead `Enter` key would be worse than copying the host.
+- Servers / IPs → **under tmux**: `tmux new-window -t "$pane_id" -c '#{pane_current_path}' ssh -- <host>` (separate arguments, so no shell parses the host). **Under herdr**: `Ssh` is not offered (opening a tmux window isn't meaningful there), so these rows default to the same OSC 52 yank as URL categories — a dead `Enter` key would be worse than copying the host.
 
 Override keys (query must be empty — lowercase letters otherwise type into search):
 
 - `y` — yank (OSC 52)
 - `o` — `open`/`xdg-open`. Inert on Commands rows.
 - `g` — `gh <kind> view --web -R OWNER/REPO <id>` (GitHub rows only)
-- `s` — force ssh. **tmux only** — under herdr the key guard requires tmux, so `s` falls through to the generic filter-query handler and types into the search field instead.
+- `s` — ssh, on Server and IP rows only. **tmux only**. On any other row, and under herdr, `s` falls through to the generic filter-query handler and types into the search field instead.
 
 The OSC 52 yank mechanism itself differs by backend: under tmux the payload goes out via `tmux set-buffer -w` (tmux forwards OSC 52 to attached clients); under herdr `pick-links` writes the OSC 52 escape directly to `/dev/tty` for herdr to parse out of the pane's pty and forward to the client's clipboard.
 

@@ -773,6 +773,12 @@ fn generate_title_from_tmux(command: &str, short_path: &str) -> String {
     }
 }
 
+/// Escape text for the tmux arguments that expand formats (`rename-window`,
+/// `split-window -c`), so `#(…)` in a directory name stays text.
+fn tmux_literal(text: &str) -> String {
+    text.replace('#', "##")
+}
+
 fn set_tmux_title(title: &str, pane_id: &str, window_id: &str, current_name: &str) {
     if title.is_empty() || title == current_name {
         return;
@@ -785,7 +791,7 @@ fn set_tmux_title(title: &str, pane_id: &str, window_id: &str, current_name: &st
 
     // Rename window
     let _ = Command::new("tmux")
-        .args(["rename-window", "-t", window_id, title])
+        .args(["rename-window", "-t", window_id, &tmux_literal(title)])
         .output();
 }
 
@@ -907,7 +913,7 @@ fn info() -> Result<()> {
         .args(["set", "automatic-rename", "off"])
         .output();
     let _ = Command::new("tmux")
-        .args(["rename-window", &title])
+        .args(["rename-window", &tmux_literal(&title)])
         .output();
 
     Ok(())
@@ -945,6 +951,7 @@ fn ensure_two_panes(command: Option<&str>, caller_pane_id: Option<&str>) -> (Vec
                 run_tmux_command(&["display-message", "-t", t, "-p", "#{pane_current_path}"]).ok()
             })
             .filter(|s| !s.is_empty())
+            .map(|cwd| tmux_literal(&cwd))
             .unwrap_or_else(|| "#{pane_current_path}".to_string());
 
         let mut args = vec!["split-window", "-h", "-c", &cwd];
@@ -1138,6 +1145,19 @@ fn third(command: &str) -> Result<()> {
 
     // If command provided and pane already existed, send command
     if !command.is_empty() && !created_new {
+        let mut sys = System::new();
+        sys.refresh_processes_specifics(
+            sysinfo::ProcessesToUpdate::All,
+            true,
+            ProcessRefreshKind::everything(),
+        );
+        // The caller's own pane is busy running us, and gets the command after we exit.
+        if caller != Some(panes[0].as_str()) && !is_pane_idle_shell(&panes[0], &sys) {
+            anyhow::bail!(
+                "pane {} is running a program; not typing {command:?} into it",
+                panes[0]
+            );
+        }
         let _ = Command::new("tmux")
             .args(["send-keys", "-t", &panes[0], command, "Enter"])
             .output();
@@ -1190,14 +1210,14 @@ fn get_pane_cwd(pane_id: &str) -> String {
 /// - `Some(false)` — pane was inspected and has no vim/nvim
 /// - `None`        — inspection failed (pid query failed, process gone from snapshot, etc.)
 ///
-/// Uses the same broad matching as `process_tree_has_pattern` (name + cmdline + exe substring),
-/// so it catches wrappers like `nvim.appimage`, `nvim-qt`, embedded under shells, etc.
+/// Matches binary names (see `find_nvim_in_tree`), never arguments: `tail vim.log`
+/// must not be sent the keystrokes meant for nvim.
 fn inspect_pane_for_vim(pane_id: &str, system: &System) -> Option<bool> {
     let pid_str =
         run_tmux_command(&["display-message", "-t", pane_id, "-p", "#{pane_pid}"]).ok()?;
     let pid: u32 = pid_str.trim().parse().ok().filter(|p| *p > 0)?;
     let info = get_process_info(system, pid)?;
-    Some(process_tree_has_pattern(&info, &["vim", "nvim"]))
+    Some(find_nvim_in_tree(&info).is_some())
 }
 
 /// Return true if nvim/vim is anywhere in the process tree of `pane_id`.
@@ -1210,26 +1230,37 @@ fn is_vim_in_pane(pane_id: &str, system: &System) -> bool {
 /// Return true if pane is running vim/nvim or an idle shell (safe for side-edit).
 /// Returns false if running another foreground process to avoid injecting keystrokes.
 fn is_pane_safe_to_adopt(pane_id: &str, system: &System) -> bool {
-    let pid_str = run_tmux_command(&["display-message", "-t", pane_id, "-p", "#{pane_pid}"])
-        .unwrap_or_default();
-    let pid: u32 = match pid_str.trim().parse() {
-        Ok(p) if p > 0 => p,
-        _ => return false,
+    is_vim_in_pane(pane_id, system) || is_pane_idle_shell(pane_id, system)
+}
+
+/// Return true if `pane_id` sits at a shell prompt, so typing a command there
+/// runs it instead of feeding whatever program is in the foreground.
+fn is_pane_idle_shell(pane_id: &str, system: &System) -> bool {
+    let Ok(out) = run_tmux_command(&[
+        "display-message",
+        "-t",
+        pane_id,
+        "-p",
+        "#{pane_pid} #{pane_current_command}",
+    ]) else {
+        return false;
     };
-    let info = match get_process_info(system, pid) {
-        Some(i) => i,
-        None => return false,
+    let Some((pid, foreground)) = out.trim().split_once(' ') else {
+        return false;
     };
-    // Vim/nvim running — safe
-    if process_tree_has_pattern(&info, &["vim", "nvim"]) {
-        return true;
-    }
-    // Idle shell (no children) — safe
-    let name = info.name.to_lowercase();
-    if (name == "zsh" || name == "bash" || name == "sh") && info.children.is_empty() {
-        return true;
-    }
-    false
+    pid.parse()
+        .ok()
+        .and_then(|pid| get_process_info(system, pid))
+        .is_some_and(|info| is_idle_shell(&info, foreground))
+}
+
+/// `foreground` is tmux's `pane_current_command`. Background children (a prompt
+/// daemon, `make &`) leave the shell in the foreground; a child of the same name
+/// means a script or a nested shell, which the name alone can't tell apart.
+fn is_idle_shell(info: &ProcessInfo, foreground: &str) -> bool {
+    matches!(info.name.as_str(), "zsh" | "bash" | "sh")
+        && foreground == info.name
+        && info.children.iter().all(|child| child.name != info.name)
 }
 
 /// Parse a file argument for trailing `:line` syntax.
@@ -1533,12 +1564,12 @@ fn print_pane_status(status: &SidePaneStatus) {
     println!("{}", format_pane_status(status));
 }
 
-/// Escape a path for use in a nvim Ex command (`:e`).
-fn escape_for_vim_ex(path: &str) -> String {
-    path.replace('\\', "\\\\")
-        .replace(' ', "\\ ")
-        .replace('#', "\\#")
-        .replace('%', "\\%")
+/// The Ex command that opens `path` in a running nvim. `fnameescape` handles
+/// everything `:edit` would expand (backticks, `$`, globs, `%`, `|`).
+fn vim_edit_command(path: &str, line: Option<usize>) -> String {
+    let at_line = line.map(|n| format!("+{n} ")).unwrap_or_default();
+    let quoted = path.replace('\'', "''");
+    format!(":execute 'edit {at_line}' .. fnameescape('{quoted}')")
 }
 
 /// Shell-quote a path (single-quote wrapping, like shlex.quote).
@@ -1549,8 +1580,7 @@ fn shell_quote(path: &str) -> String {
 /// Open a file in an existing pane, reusing nvim if running.
 fn open_file_in_pane(
     pane_id: &str,
-    shell_file: &str,
-    vim_file: &str,
+    file_path: &str,
     line: Option<usize>,
     system: &System,
 ) {
@@ -1569,15 +1599,17 @@ fn open_file_in_pane(
         let _ = Command::new("tmux")
             .args(["send-keys", "-t", pane_id, "C-n"])
             .output();
-        // Open file with vim-escaped path, optionally at line
-        let ex_cmd = match line {
-            Some(n) => format!(":e +{} {}", n, vim_file),
-            None => format!(":e {}", vim_file),
-        };
         let _ = Command::new("tmux")
-            .args(["send-keys", "-t", pane_id, &ex_cmd, "Enter"])
+            .args([
+                "send-keys",
+                "-t",
+                pane_id,
+                &vim_edit_command(file_path, line),
+                "Enter",
+            ])
             .output();
     } else {
+        let shell_file = shell_quote(file_path);
         let nvim_cmd = match line {
             Some(n) => format!("nvim +{} {}", n, shell_file),
             None => format!("nvim {}", shell_file),
@@ -1586,6 +1618,23 @@ fn open_file_in_pane(
             .args(["send-keys", "-t", pane_id, &nvim_cmd, "Enter"])
             .output();
     }
+}
+
+/// Fail if typing into `pane_id` would feed a running program.
+fn ensure_pane_safe(pane_id: &str) -> Result<()> {
+    let mut sys = System::new();
+    sys.refresh_processes_specifics(
+        sysinfo::ProcessesToUpdate::All,
+        true,
+        ProcessRefreshKind::everything(),
+    );
+    if !is_pane_safe_to_adopt(pane_id, &sys) {
+        anyhow::bail!(
+            "The side pane ({pane_id}) is running a foreground process. \
+             Close it or use a 1-pane window so side-edit can create its own."
+        );
+    }
+    Ok(())
 }
 
 /// Resolve the side pane: find existing or create a new shell pane. Returns the pane ID.
@@ -1609,6 +1658,7 @@ fn resolve_side_pane(caller_pane_id: &str) -> Result<String> {
         && window_panes.contains(&stored_pane_id)
         && stored_pane_id != caller_pane_id
     {
+        ensure_pane_safe(&stored_pane_id)?;
         return Ok(stored_pane_id);
     }
 
@@ -1636,18 +1686,7 @@ fn resolve_side_pane(caller_pane_id: &str) -> Result<String> {
         }
         1 => {
             let candidate = other_panes[0];
-            let mut sys = System::new();
-            sys.refresh_processes_specifics(
-                sysinfo::ProcessesToUpdate::All,
-                true,
-                ProcessRefreshKind::everything(),
-            );
-            if !is_pane_safe_to_adopt(candidate, &sys) {
-                anyhow::bail!(
-                    "The other pane is running a foreground process. \
-                     Close it or use a 1-pane window so side-edit can create its own."
-                );
-            }
+            ensure_pane_safe(candidate)?;
             let adopted = candidate.clone();
             let _ = Command::new("tmux")
                 .args([
@@ -1690,7 +1729,7 @@ fn create_side_pane_shell(caller_pane_id: &str) -> Option<String> {
         "split-window",
         "-h",
         "-c",
-        &caller_cwd,
+        &tmux_literal(&caller_cwd),
         "-t",
         caller_pane_id,
         "-P",
@@ -1789,8 +1828,10 @@ fn side_edit(file: Option<&str>) -> Result<()> {
         format!("{}/{}", base, expanded)
     };
 
-    let shell_file = shell_quote(&file_path);
-    let vim_file = escape_for_vim_ex(&file_path);
+    // The path is typed into the pane, where a newline would press Enter.
+    if file_path.contains(char::is_control) {
+        anyhow::bail!("file name contains control characters: {file_path:?}");
+    }
 
     // Resolve or create the side pane
     let side_pane_id = resolve_side_pane(&caller_pane_id)?;
@@ -1803,7 +1844,7 @@ fn side_edit(file: Option<&str>) -> Result<()> {
     );
 
     // Open file in the side pane (handles both nvim-reuse and fresh launch)
-    open_file_in_pane(&side_pane_id, &shell_file, &vim_file, line, &system);
+    open_file_in_pane(&side_pane_id, &file_path, line, &system);
 
     // Restore focus to caller
     let _ = Command::new("tmux")
@@ -3131,6 +3172,34 @@ mod tests {
             cwd: "/home/user/project".to_string(),
             children,
         }
+    }
+
+    #[test]
+    fn tmux_literal_keeps_formats_as_text() {
+        assert_eq!(tmux_literal("x#(cmd) #S"), "x##(cmd) ##S");
+    }
+
+    #[test]
+    fn vim_edit_command_quotes_the_path() {
+        assert_eq!(
+            vim_edit_command("/a/it's `x`|y.md", Some(3)),
+            ":execute 'edit +3 ' .. fnameescape('/a/it''s `x`|y.md')"
+        );
+        assert_eq!(
+            vim_edit_command("/a.md", None),
+            ":execute 'edit ' .. fnameescape('/a.md')"
+        );
+    }
+
+    #[test]
+    fn idle_shell_ignores_background_children_only() {
+        let zsh = |children| make_process_info("zsh", "-zsh", children);
+        let child = |name| make_process_info(name, name, vec![]);
+        assert!(is_idle_shell(&zsh(vec![]), "zsh"));
+        assert!(is_idle_shell(&zsh(vec![child("gitstatusd")]), "zsh"));
+        assert!(!is_idle_shell(&zsh(vec![child("python3")]), "python3"));
+        assert!(!is_idle_shell(&zsh(vec![child("zsh")]), "zsh"));
+        assert!(!is_idle_shell(&child("claude"), "claude"));
     }
 
     #[test]
