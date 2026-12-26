@@ -41,7 +41,7 @@
 
 [fetch]
     prune = true
-    pruneTags = true
+    # No pruneTags: it deletes every local tag the remote lacks, backup tags included.
     all = true
 
 [help]
@@ -57,7 +57,8 @@
 [rebase]
     autoSquash = true
     autoStash = true
-    updateRefs = true
+    # No updateRefs: it moves backup branches along with the rebase.
+    # For a stack of branches, ask for it: git rebase --update-refs
 
 [alias]
 	co = checkout
