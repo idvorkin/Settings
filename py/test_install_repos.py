@@ -41,6 +41,7 @@ def env(tmp_path, monkeypatch):
     mock = MockRunner()
     monkeypatch.setattr(install_repos, "runner", mock)
     monkeypatch.setattr(install_repos, "GITS", tmp_path)
+    monkeypatch.setattr(install_repos, "STATE", tmp_path / "state")
     monkeypatch.setattr(install_repos, "WORK_MARKER", tmp_path / "work-marker")
     monkeypatch.setattr(
         install_repos,
@@ -82,6 +83,21 @@ def test_install_reports_failure_and_continues(env, monkeypatch):
     assert result.exit_code == 1
     assert "Failed: tool" in result.output
     assert any(cmd[-1] == "idvorkin/app" for cmd, _ in mock.calls)
+
+
+def test_failed_install_is_retried_on_the_next_run(env, monkeypatch):
+    _, gits = env
+    (gits / "tool").mkdir()
+    make = ["bash", "-c", "make install"]
+
+    def run_install(mock):
+        monkeypatch.setattr(install_repos, "runner", mock)
+        result = cli.invoke(install_repos.app, ["install", "tool"])
+        return result.exit_code, [cmd for cmd, _ in mock.calls].count(make)
+
+    assert run_install(MockRunner(fail_on="make", heads=["a", "b"])) == (1, 1)
+    assert run_install(MockRunner()) == (0, 1)
+    assert run_install(MockRunner()) == (0, 0)
 
 
 def test_clone_uses_repo_owner(env, monkeypatch):
