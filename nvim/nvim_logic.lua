@@ -23,7 +23,7 @@ function M.parse_youtube_url(url)
 
 	if video_id then
 		local src = video_id
-		if timecode then
+		if timecode ~= "" then
 			src = src .. "&t=" .. timecode -- Use the captured timecode directly
 		end
 		return string.format('{%% include youtube.html src="%s" %%}', src)

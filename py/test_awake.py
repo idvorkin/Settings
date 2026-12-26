@@ -13,6 +13,7 @@ import subprocess
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from typer.testing import CliRunner
@@ -675,9 +676,15 @@ def test_run_loop_alerts_when_sleeping_with_a_blocked_agent(state_file, monkeypa
 runner = CliRunner()
 
 
+def fake_platform(monkeypatch, name: str) -> None:
+    """Replaces awake's own `sys`: the stdlib reads the real sys.platform when it
+    imports late, and off macOS those imports then fail."""
+    monkeypatch.setattr(awake, "sys", SimpleNamespace(platform=name))
+
+
 @pytest.fixture
 def cli_env(state_file, monkeypatch):
-    monkeypatch.setattr(awake.sys, "platform", "darwin")
+    fake_platform(monkeypatch, "darwin")
     monkeypatch.setattr(awake.signal, "signal", lambda *args: None)  # keep pytest's
     monkeypatch.setattr(awake, "read_power", lambda: Power(False, 80, 100))
     monkeypatch.setattr(awake, "read_agents", lambda: crew(1, 2))
@@ -691,7 +698,7 @@ def test_run_rejects_bad_durations(cli_env, args):
 
 
 def test_run_refuses_off_macos(cli_env, monkeypatch):
-    monkeypatch.setattr(awake.sys, "platform", "linux")
+    fake_platform(monkeypatch, "linux")
     assert runner.invoke(awake.app, ["run"]).exit_code == 1
 
 
