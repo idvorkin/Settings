@@ -4,7 +4,7 @@ Fast Rust-based tmux helper for session/window/pane management.
 
 ## Important
 
-**When modifying the picker (`pick-tui` / `pick-list`), update `PICKER_SPEC.md` to reflect any rule changes.**
+**When modifying the picker (`pick-tui`), update `PICKER_SPEC.md` to reflect any rule changes.**
 
 The spec documents the _what_ (behavior rules), not the _how_ (implementation). It only covers the picker — `side-edit`, `side-run`, `rename-all`, `rotate`, `third`, etc. do not have specs and don't need PICKER_SPEC updates.
 

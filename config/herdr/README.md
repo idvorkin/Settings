@@ -166,7 +166,7 @@ detected agent, across workspaces, in agent-panel order.
 | `prefix+o`                   | cycle next pane ✱        | `o` select-pane -t :.+    |
 | `prefix+ctrl+o`              | cycle previous pane      | `C-o` rotate-window       |
 | `prefix+;`                   | last pane ✱              | `;` last-pane             |
-| `prefix+{` / `}`             | swap pane up/down        | `{` / `}` swap-pane       |
+| `prefix+{` / `}`             | swap pane left/right     | `{` / `}` swap-pane       |
 | `prefix+shift+k` / `shift+j` | swap pane up/down        | —                         |
 | `prefix+shift+p`             | rename pane              | —                         |
 | `prefix+/`                   | toggle 1/3–2/3 layout    | `/` → `rmux_helper third` |
@@ -215,18 +215,5 @@ session id back to herdr, which is what drives live status in the agent panel.
 Supported: `claude`, `codex`, `cursor`, `copilot`, `devin`, `droid`, `kimi`,
 `opencode`, `kilo`, `hermes`, `qodercli`, `mastracode`, `pi`, `omp`.
 
-Installed here:
-
-- **cursor** → [`../cursor/herdr-agent-state.sh`](../cursor/herdr-agent-state.sh)
-  and [`../cursor/hooks.json`](../cursor/hooks.json). These land in this repo
-  because `~/.cursor` is symlinked to `config/cursor`, so they travel to new
-  machines via `bootstrap.sh`.
-- **claude** → hooks in `~/.claude/settings.json`, which is **not** tracked in this
-  repo. Re-run `herdr integration install claude` on a new machine.
-
-Both generated Cursor files carry a `managed by herdr` header and are overwritten
-on reinstall or upgrade — add custom hooks in sibling files rather than editing
-them. `hooks.json` also hardcodes an absolute `~/.cursor` path, so it is
-macOS-specific as written. Note that pre-commit's Biome reformats `hooks.json`
-(tabs, trailing newline), so it will show as modified again after a reinstall;
-the JSON is semantically unchanged.
+Installed here: **claude** → hooks in `~/.claude/settings.json`, which is **not** tracked in this
+repo. Re-run `herdr integration install claude` on a new machine.
