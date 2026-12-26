@@ -144,6 +144,9 @@ REPOS: list[Repo] = [
          install=["just install"], marker="/Applications/LCD Timer.app"),
     Repo(name="audio-debugger", kind="mac", about="see and hear how a mic sounds, with 20 s replay (also iPhone)",
          install=["just install"], marker="/Applications/Audio Debugger.app"),
+    Repo(name="j20-cli", kind="mac", about="shows what each button and swipe on the J20 Bluetooth ring sends",
+         install=["just install"], marker="/Applications/J20.app",
+         note="J20: grant Input Monitoring and Bluetooth on first run"),
     # iOS apps
     # Its Mac Catalyst build (GrabberNative) installs to /Applications; the iPhone build stays clone only
     Repo(name="context-grabber", kind="ios", about="a humane mirror of the week: health, places, gym timer (also Mac)",
