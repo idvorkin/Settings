@@ -1978,11 +1978,6 @@ pub(crate) enum TmuxError {
     /// error. Preserves the underlying `io::Error` for context. Also exit 2,
     /// with a more specific stderr message.
     ListFailed(std::io::Error),
-    /// `tmux` output could not be parsed as expected. Present for
-    /// forward-compat — the current line-based parser skips malformed lines
-    /// rather than erroring. Also exit 2.
-    #[allow(dead_code)]
-    ParseFailed(String),
 }
 
 impl std::fmt::Display for TmuxError {
@@ -1990,7 +1985,6 @@ impl std::fmt::Display for TmuxError {
         match self {
             TmuxError::NotRunning => write!(f, "tmux not running or no panes"),
             TmuxError::ListFailed(e) => write!(f, "tmux list-panes failed: {}", e),
-            TmuxError::ParseFailed(msg) => write!(f, "tmux output parse failed: {}", msg),
         }
     }
 }
@@ -2003,13 +1997,6 @@ pub(crate) trait TmuxProvider {
     /// (`tmux list-panes -a`). Returns `NotRunning` if tmux is unreachable or
     /// the server has no panes. Order is not guaranteed.
     fn list_pane_pids(&self) -> Result<Vec<(String, u32)>, TmuxError>;
-
-    /// Return the currently tmux-active pane id (focused in the attached
-    /// client). This is intentionally NOT what `parent-pid-tree` uses to
-    /// answer "which pane am I in" — it exists for explicit active-pane
-    /// lookups and future migrations.
-    #[allow(dead_code)]
-    fn active_pane(&self) -> Result<Option<String>, TmuxError>;
 
     /// Capture the recent scrollback of `pane_id` via
     /// `tmux capture-pane -p -J -S -<window> -E -`. Returns the captured text.
@@ -2078,22 +2065,6 @@ impl TmuxProvider for RealTmuxProvider {
             return Err(TmuxError::NotRunning);
         }
         Ok(pairs)
-    }
-
-    fn active_pane(&self) -> Result<Option<String>, TmuxError> {
-        let output = Command::new("tmux")
-            .args(["display-message", "-p", "#{pane_id}"])
-            .output()
-            .map_err(TmuxError::ListFailed)?;
-        if !output.status.success() {
-            return Err(TmuxError::NotRunning);
-        }
-        let s = String::from_utf8_lossy(&output.stdout).trim().to_string();
-        if s.is_empty() {
-            Ok(None)
-        } else {
-            Ok(Some(s))
-        }
     }
 
     fn capture_pane(&self, pane_id: &str, window: usize) -> Result<String, TmuxError> {
@@ -3968,10 +3939,6 @@ mod tests {
                     "no such binary",
                 ))),
             }
-        }
-
-        fn active_pane(&self) -> Result<Option<String>, TmuxError> {
-            Ok(None)
         }
 
         fn capture_pane(&self, _pane_id: &str, _window: usize) -> Result<String, TmuxError> {

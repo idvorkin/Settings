@@ -235,9 +235,6 @@ fn resolve_caller_pane_id(
         Err(TmuxError::ListFailed(e)) => {
             return Err((3, format!("rmux_helper agent-continue: tmux list-panes failed: {e}")));
         }
-        Err(TmuxError::ParseFailed(e)) => {
-            return Err((3, format!("rmux_helper agent-continue: tmux list-panes parse failed: {e}")));
-        }
     };
     let start_pid = match proc.read_ppid(self_pid) {
         Some(p) => p,
@@ -594,9 +591,6 @@ mod tests {
     impl TmuxProvider for RecordingTmux {
         fn list_pane_pids(&self) -> Result<Vec<(String, u32)>, TmuxError> {
             Ok(self.pane_pids.clone())
-        }
-        fn active_pane(&self) -> Result<Option<String>, TmuxError> {
-            Ok(None)
         }
         fn capture_pane(&self, pane_id: &str, window: usize) -> Result<String, TmuxError> {
             self.capture_calls
