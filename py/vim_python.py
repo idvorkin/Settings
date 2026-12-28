@@ -233,7 +233,6 @@ def make_convo():
 def WCDailyPage():
     """
     Create a daily page for today and open it for word count.
-    This function is used by the 'dwc' alias.
     """
     target_date = NowPST()
     new_file, directory = MakeTemplatePage(target_date, "750words", "daily_template")
@@ -244,7 +243,6 @@ def WCDailyPage():
 def GitCommitDailyPage():
     """
     Create a daily page for today and prepare it for git commit.
-    This function is used by the 'dgc' alias.
     """
     target_date = NowPST()
     new_file, directory = MakeTemplatePage(target_date, "750words", "daily_template")

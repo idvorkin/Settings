@@ -4,10 +4,6 @@
 # Setup BREW
 mkdir ~/homebrew && curl -L https://github.com/Homebrew/brew/tarball/master | tar xz --strip 1 -C ~/homebrew
 
-# Run the install script.
-. ./brew_packages.sh
-
-
 . ~/settings/bootrap.sh
 
 # Some private dot files
@@ -35,12 +31,10 @@ brew install --HEAD universal-ctags/universal-ctags/universal-ctags
 # eval "$(fasd --init auto)"
 
 # setup useful packages for python
-pip3 install tmuxp pipenv pytz glances
+pip3 install pipenv pytz glances
 
 # Setup italics term info...
 # https://sookocheff.com/post/vim/italics/
-tic -o ~/.terminfo tmux.terminfo
-tic -o ~/.terminfo tmux-256color.terminfo
 tic -o ~/.terminfo xterm-256color.terminfo
 
 # powerline fonts - cyan https://github.com/powerline/fonts

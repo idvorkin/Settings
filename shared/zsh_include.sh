@@ -245,12 +245,6 @@ gchanges() {
     done
 
 }
-function echomb() {
-    echo $1 > ~/tmp/mb.in
-    cat ~/tmp/mb_tmp | sed  's!idvork.in/!idvorkin.azurewebsites.net/!'| sed 's!#!/!'  > ~/tmp/mb.out
-    cat ~/tmp/mb.out | pbc
-    cat ~/tmp/mb.out
-}
 function ddg() {
     dg grateful $1
 }
@@ -479,8 +473,6 @@ function safe_init()
 
     export EDITOR=nvim
     PATH+=:~/.local/bin:~/.cargo/bin
-    alias tam='tmux attach-session -t main || tmux new-session -s main'
-    alias tas='tmux attach-session -t servers || tmux new-session -s servers'
     #
     # Set alias that are always better
     alias_if_exists cat bat
@@ -674,53 +666,31 @@ alias recapture='fc -e - |& pbc'
 alias gfrall='for git_directory in * ; echo $git_directory && git -C $git_directory fr'
 alias gpushall='for git_directory in * ; echo $git_directory && git -C $git_directory push'
 
-function pgfrall() {
-    local errors=()
+# Run one git command in every repo below here, in parallel, then list the failures.
+function _git_all() {
+    local git_directory error_output
+    local failures=$(mktemp)
     for git_directory in *; do
         if [ -d "$git_directory/.git" ]; then
-            (git -C "$git_directory" fr 2>&1 || echo "ERROR in $git_directory: $?") &
+            {
+                error_output=$(git -C "$git_directory" "$@" 2>&1) ||
+                    echo "Error in $git_directory: $error_output" >> "$failures"
+                echo "$error_output"
+            } &
         fi
     done
     wait
-    for git_directory in *; do
-        if [ -d "$git_directory/.git" ]; then
-            local error_output=$(git -C "$git_directory" fr 2>&1 >/dev/null)
-            if [ $? -ne 0 ]; then
-                errors+=("Error in $git_directory: $error_output")
-            fi
-        fi
-    done
-    if [ ${#errors[@]} -ne 0 ]; then
+    if [ -s "$failures" ]; then
         echo "\nErrors occurred:"
-        printf '%s\n' "${errors[@]}"
+        cat "$failures"
     fi
+    rm -f "$failures"
 }
 
-function pgpushall() {
-    local errors=()
-    for git_directory in *; do
-        if [ -d "$git_directory/.git" ]; then
-            (git -C "$git_directory" push 2>&1 || echo "ERROR in $git_directory: $?") &
-        fi
-    done
-    wait
-    for git_directory in *; do
-        if [ -d "$git_directory/.git" ]; then
-            local error_output=$(git -C "$git_directory" push 2>&1 >/dev/null)
-            if [ $? -ne 0 ]; then
-                errors+=("Error in $git_directory: $error_output")
-            fi
-        fi
-    done
-    if [ ${#errors[@]} -ne 0 ]; then
-        echo "\nErrors occurred:"
-        printf '%s\n' "${errors[@]}"
-    fi
-}
+function pgfrall() { _git_all fr; }
+function pgpushall() { _git_all push; }
 
 alias weather="curl wttr.in/seattle"
-alias dwc='pushd ~/gits/settings && python3 -c "from vim_python import * ;WCDailyPage()" && pushd ~/gits/igor2/750words '
-alias dgc='pushd ~/gits/settings && python3 -c "from vim_python import * ;GitCommitDailyPage()" && pushd ~/gits/igor2/750words '
 alias asl='autossh -M 20000 lightsail_no_forward'
 alias slnf='ssh lightsail_no_forward'
 alias ytsub='youtube-dl --write-sub --sub-format srt --skip-download'
@@ -739,7 +709,6 @@ alias pbp='pbpaste'
 # Use rich markdown pager
 alias rmp='rich - -m'
 
-alias tmuxp="~/.local/bin/tmuxp"
 alias mb="pbpaste | sed  's!idvork.in/!idvorkin.azurewebsites.net/!'| sed 's!#!/!' | pbcopy"
 
 if [[ "$(uname -a)" =~ "microsoft" ]]; then
@@ -759,7 +728,7 @@ alias copy_secrets_from_shell='scp lightsail:/home/ec2-user/gits/igor2/secretBox
 
 # Useful stuff w/OSX Sound
 alias restart_audio='sudo launchctl kickstart -kp system/com.apple.audio.coreaudiod'
-alias airpods_audio='SwitchAudioSource -s "Igor's AirPods Pro" && SwitchAudioSource -t input -s "Igor's AirPods Pro" '
+alias airpods_audio='SwitchAudioSource -s "Igor'\''s AirPods Pro" && SwitchAudioSource -t input -s "Igor'\''s AirPods Pro" '
 
 # The LG goes back to 30Hz when it wakes or reconnects; lg_display.py puts it back to 60
 alias lg-fix='~/settings/py/lg_display.py fix'
@@ -786,7 +755,6 @@ export CARGO_TARGET_DIR="$HOME/.cache/cargo-target"
 # Man, what a PITA
 
 #  shared zsh settings to be sourced
-# TMUX attach
 
 # I'm not sure why, but ruby can't find the linuxbrew path
 # export LD_LIBRARY_PATH=/home/linuxbrew/.linuxbrew/lib:/opt/homebrew/lib
@@ -840,28 +808,22 @@ precommit-update-dir() {
   local dir="$1"
   cd "$dir" || return 1
 
-  # Stash existing changes if needed
-  if ! git diff --quiet; then
-    echo "Stashing existing changes..."
-    git stash push -m "pre-commit-update"
+  # Only the config file is committed, so other edits, staged or not, stay as they are
+  if ! git diff --quiet HEAD -- .pre-commit-config.yaml; then
+    echo "Skipping $dir: .pre-commit-config.yaml has uncommitted edits."
+    cd - > /dev/null
+    return 1
   fi
 
   # Run pre-commit autoupdate
   pre-commit autoupdate
 
   # Check if updates were made and commit changes
-  if ! git diff --quiet; then
-    git add .pre-commit-config.yaml
-    git commit -m "pre-commit autoupdate to latest"
-    echo "Committed updates for $dir."
+  if ! git diff --quiet HEAD -- .pre-commit-config.yaml; then
+    git commit -m "pre-commit autoupdate to latest" -- .pre-commit-config.yaml &&
+      echo "Committed updates for $dir."
   else
     echo "No updates were made for $dir."
-  fi
-
-  # Restore stashed changes if there were any
-  if git stash list | grep -q "pre-commit-update"; then
-    echo "Restoring stashed changes..."
-    git stash pop
   fi
 
   cd - > /dev/null

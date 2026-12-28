@@ -1,6 +1,5 @@
 //! Heuristic resolution of GitHub short refs (`#14`, `chop#14`,
 //! `owner/repo#14`) for herdr, whose `pane read` drops OSC 8 link targets.
-//! Under tmux the real target comes from the hyperlink (see `flatten_ansi`).
 //!
 //! ponytail: this guesses the repo. Delete it once herdr's `pane read`
 //! returns OSC 8 targets (herdrdev/herdr discussion #4235).

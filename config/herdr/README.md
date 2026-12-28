@@ -79,7 +79,7 @@ Ways to fix it, best first:
 
 ## Keybindings
 
-Prefix is `ctrl+a`, matching `shared/.tmux.conf` (herdr's default is `ctrl+b`,
+Prefix is `ctrl+a`, as in the old tmux setup (herdr's default is `ctrl+b`,
 which collides with vi paging). Everything below is set in [`config.toml`](config.toml);
 entries marked ✱ override a herdr default to restore tmux muscle memory.
 
@@ -98,7 +98,7 @@ entries marked ✱ override a herdr default to restore tmux muscle memory.
 
 | Keys             | Action             | tmux                            |
 | ---------------- | ------------------ | ------------------------------- |
-| `prefix+w`       | workspace picker   | `w` → `rmux_helper pick-tui`    |
+| `prefix+w`       | workspace picker   | `w` session picker              |
 | `prefix+(`       | previous workspace | `(` switch-client -p            |
 | `prefix+)`       | next workspace     | `)` switch-client -n            |
 | `prefix+$`       | rename workspace ✱ | `$` rename-session              |
@@ -156,20 +156,20 @@ detected agent, across workspaces, in agent-panel order.
 
 ### Panes
 
-| Keys                         | Action                   | tmux                      |
-| ---------------------------- | ------------------------ | ------------------------- |
-| `prefix+%`                   | split side-by-side ✱     | `%` split-window -h       |
-| `prefix+"`                   | split stacked ✱          | `"` split-window -v       |
-| `prefix+x`                   | close pane               | `x` kill-pane             |
-| `prefix+z`                   | zoom                     | `z` resize-pane -Z        |
-| `prefix+h/j/k/l`             | focus left/down/up/right | vim-style                 |
-| `prefix+o`                   | cycle next pane ✱        | `o` select-pane -t :.+    |
-| `prefix+ctrl+o`              | cycle previous pane      | `C-o` rotate-window       |
-| `prefix+;`                   | last pane ✱              | `;` last-pane             |
-| `prefix+{` / `}`             | swap pane up/down        | `{` / `}` swap-pane       |
-| `prefix+shift+k` / `shift+j` | swap pane up/down        | —                         |
-| `prefix+shift+p`             | rename pane              | —                         |
-| `prefix+/`                   | toggle 1/3–2/3 layout    | `/` → `rmux_helper third` |
+| Keys                         | Action                   | tmux                   |
+| ---------------------------- | ------------------------ | ---------------------- |
+| `prefix+%`                   | split side-by-side ✱     | `%` split-window -h    |
+| `prefix+"`                   | split stacked ✱          | `"` split-window -v    |
+| `prefix+x`                   | close pane               | `x` kill-pane          |
+| `prefix+z`                   | zoom                     | `z` resize-pane -Z     |
+| `prefix+h/j/k/l`             | focus left/down/up/right | vim-style              |
+| `prefix+o`                   | cycle next pane ✱        | `o` select-pane -t :.+ |
+| `prefix+ctrl+o`              | cycle previous pane      | `C-o` rotate-window    |
+| `prefix+;`                   | last pane ✱              | `;` last-pane          |
+| `prefix+{` / `}`             | swap pane left/right     | `{` / `}` swap-pane    |
+| `prefix+shift+k` / `shift+j` | swap pane up/down        | —                      |
+| `prefix+shift+p`             | rename pane              | —                      |
+| `prefix+/`                   | toggle 1/3–2/3 layout    | —                      |
 
 Verified against `herdr pane layout`: `split_vertical` produces a pane to the
 **right** (tmux `%`), `split_horizontal` produces one **below** (tmux `"`). The
@@ -185,8 +185,6 @@ call it out.
 | `prefix+shift+l` | scrollback link picker, 95% × 95%           |
 | `prefix+ctrl+g`  | lazygit popup, 90% × 90%                    |
 | `prefix+ctrl+t`  | `tig status` popup, 90% × 90%               |
-
-Popups mirror the `:tig` / `:gdiff` command aliases in `shared/.tmux.conf`.
 
 ## CLI
 
@@ -215,18 +213,5 @@ session id back to herdr, which is what drives live status in the agent panel.
 Supported: `claude`, `codex`, `cursor`, `copilot`, `devin`, `droid`, `kimi`,
 `opencode`, `kilo`, `hermes`, `qodercli`, `mastracode`, `pi`, `omp`.
 
-Installed here:
-
-- **cursor** → [`../cursor/herdr-agent-state.sh`](../cursor/herdr-agent-state.sh)
-  and [`../cursor/hooks.json`](../cursor/hooks.json). These land in this repo
-  because `~/.cursor` is symlinked to `config/cursor`, so they travel to new
-  machines via `bootstrap.sh`.
-- **claude** → hooks in `~/.claude/settings.json`, which is **not** tracked in this
-  repo. Re-run `herdr integration install claude` on a new machine.
-
-Both generated Cursor files carry a `managed by herdr` header and are overwritten
-on reinstall or upgrade — add custom hooks in sibling files rather than editing
-them. `hooks.json` also hardcodes an absolute `~/.cursor` path, so it is
-macOS-specific as written. Note that pre-commit's Biome reformats `hooks.json`
-(tabs, trailing newline), so it will show as modified again after a reinstall;
-the JSON is semantically unchanged.
+Installed here: **claude** → hooks in `~/.claude/settings.json`, which is **not** tracked in this
+repo. Re-run `herdr integration install claude` on a new machine.

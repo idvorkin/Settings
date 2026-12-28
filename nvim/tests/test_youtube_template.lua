@@ -18,6 +18,11 @@ T["parse_youtube_url"]["returns template for URL with timecode in seconds"] = fu
 	expect.equality(err, nil)
 end
 
+T["parse_youtube_url"]["leaves out the timecode when the URL has none"] = function()
+	local template = nvim_logic.parse_youtube_url("https://www.youtube.com/watch?v=zjkBMFhNj_g")
+	expect.equality(template, '{% include youtube.html src="zjkBMFhNj_g" %}')
+end
+
 T["parse_youtube_url"]["returns error for invalid URL"] = function()
 	local template, err = nvim_logic.parse_youtube_url("https://www.example.com")
 	expect.equality(template, nil)

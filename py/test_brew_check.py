@@ -83,5 +83,19 @@ def test_stale_tools_are_not_reinstalled():
     assert not stale & tracked
 
 
+def test_check_install_hands_over_every_repo_when_one_is_missing(monkeypatch):
+    repos = [
+        {"name": "alfred", "title": "Mac apps", "about": "", "installed": True},
+        {"name": "lcd-timer", "title": "Mac apps", "about": "", "installed": False},
+    ]
+    calls = []
+    monkeypatch.setattr(brew_check, "get_installed_packages", lambda: (set(), set()))
+    monkeypatch.setattr(brew_check, "get_missing_by_category", lambda *_: ([], []))
+    monkeypatch.setattr(brew_check, "get_git_repos", lambda: repos)
+    monkeypatch.setattr(brew_check, "install_packages", lambda *a: calls.append(a))
+    brew_check.check(install=True, pick=False, verbose=False)
+    assert calls == [([], [], False, ["alfred", "lcd-timer"])]
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-v"]))

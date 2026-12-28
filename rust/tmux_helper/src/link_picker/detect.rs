@@ -187,7 +187,7 @@ pub(crate) fn strip_trailing_punct(s: &str) -> &str {
 
 /// Re-join URLs that were hard-wrapped across line breaks in scrollback.
 ///
-/// `tmux capture-pane -J` already joins soft wraps, but URLs can still arrive
+/// The capture already joins soft wraps, but URLs can still arrive
 /// split when the upstream rendering pipeline (markdown, log replay, stdin)
 /// inserts a hard `\n` mid-token. Symptom: a long gist or commit URL gets
 /// classified as the prefix-only form (`gist.github.com/owner/41cc7d`) which
@@ -1213,14 +1213,15 @@ pub(crate) fn truncate_to_width(s: &str, max: usize) -> String {
     acc
 }
 
-/// Top-level detection: parse the whole scrollback and return deduped,
-/// recency-ordered rows.
+/// `parse_with` and no extra scanner.
+#[cfg(test)]
 pub fn parse(raw: &str) -> Vec<Row> {
     parse_with(raw, &|_, _| Vec::new())
 }
 
-/// `parse`, plus `extra` scanning each (wrap-joined) line for more items —
-/// used for herdr's short-ref guesses without touching the displayed line.
+/// Top-level detection: parse the whole scrollback and return deduped,
+/// recency-ordered rows. `extra` scans each (wrap-joined) line for more items —
+/// used for short-ref guesses without touching the displayed line.
 pub fn parse_with(raw: &str, extra: &dyn Fn(&str, usize) -> Vec<Item>) -> Vec<Row> {
     // Re-join URLs hard-wrapped across line breaks (gist hashes, commit SHAs)
     // before line-by-line scanning. See `join_wrapped_urls` for the heuristic.
@@ -1363,9 +1364,9 @@ mod parse_tests {
 
     // ─── Multi-line URL diagnostic tests ────────────────────────────────
     // Tracking the case where Claude Code rendered a long gist URL that
-    // wrapped across terminal rows in scrollback. tmux capture-pane -J
-    // *should* join soft wraps, but if the wrap arrives as a hard `\n`
-    // (e.g. from an upstream renderer or when input doesn't come via -J),
+    // wrapped across terminal rows in scrollback. The capture
+    // joins soft wraps, but if the wrap arrives as a hard `\n` (e.g. from
+    // an upstream renderer),
     // the URL gets split mid-hash and pick-links extracts only the prefix.
     // Repro fixture is the literal cost-impact gist URL from session
     // 2026-04-13 that broke.

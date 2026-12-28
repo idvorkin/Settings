@@ -637,8 +637,8 @@ command! IgGist :call MakeGist()
 command! IgOldConvo :call OpenConvoFile()
 command! -nargs=* IgWeekly :n! `vim_python makeweeklyreport <args>`
 command! -nargs=* IgRWeekly :n! `vim_python makeweeklyreport <args> --remote`
-command! IgRYesterweek :n! `vim_python makeweeklyreport --remote --weekoffset -1`
-command! IgYesterweek :n! `vim_python makeweeklyreport --weekoffset -1`
+command! IgRYesterweek :n! `vim_python makeweeklyreport 1 --remote`
+command! IgYesterweek :n! `vim_python makeweeklyreport 1`
 cab Ddt !python3 ~/gits/nlp/dump_grateful.py todo --markdown
 cab Ddg !python3 ~/gits/nlp/dump_grateful.py grateful
 cab Dda !python3 ~/gits/nlp/dump_grateful.py awesome
@@ -828,7 +828,7 @@ endfun
 " Setup surround for b (old)  and i(talics) for markdown.
 " echo char2nr('b') -> 105
 "
-" Cheat Sheat
+" Cheat Sheet
 " - yssX - soround the current line with italics(i) or bold(b) or something
 " else.
 "

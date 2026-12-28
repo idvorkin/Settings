@@ -35,4 +35,4 @@ docker build \
     .
 
 echo "✅ Development layer built successfully!"
-echo "Run with: ./run-docker.sh dev"
+echo "Run with: ./claude-docker.py create"
