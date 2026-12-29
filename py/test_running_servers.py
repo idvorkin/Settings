@@ -5,12 +5,14 @@
 # ///
 """Tests for running_servers.
 
-Uses a MockAdapter so tests work on any platform without touching real /proc or lsof.
+Uses a MockAdapter, or recorded lsof and ps output, so tests work on any platform
+without touching real /proc or lsof.
 
 Run directly with uv (no venv setup needed):
     ./test_running_servers.py
 """
 
+import subprocess
 import sys
 from pathlib import Path
 
@@ -21,7 +23,12 @@ from typer.testing import CliRunner
 sys.path.insert(0, str(Path(__file__).parent))
 
 import running_servers  # noqa: E402
-from running_servers import PlatformAdapter, ServerFinder, app  # noqa: E402
+from running_servers import (  # noqa: E402
+    MacOSAdapter,
+    PlatformAdapter,
+    ServerFinder,
+    app,
+)
 
 
 class MockAdapter(PlatformAdapter):
@@ -460,6 +467,123 @@ def test_check_port_match_in_target_dir_does_not_warn_conflict(
     result = runner.invoke(app, ["check", str(tmp_path), "--port", "4000"])
     assert result.exit_code == 0, result.output
     assert "conflict" not in result.output.lower(), result.output
+
+
+# --- MacOSAdapter: one reading of the machine, however many ports ---
+
+# What lsof and ps printed on a Mac for three `python3 -m http.server`, each
+# started by its own `sh`; only the folder the sites sit in is renamed. The
+# server on :4732 runs in "/" while its shell sits in "my notes".
+LSOF_LISTEN = [
+    "p69169\nf3\nn127.0.0.1:4731\n",
+    "p69204\nf3\nn127.0.0.1:4732\n",
+    "p69268\nf3\nn127.0.0.1:4733\n",
+]
+LSOF_CWD = """\
+p69087
+fcwd
+n/sites/blog
+p69159
+fcwd
+n/sites/my notes
+p69169
+fcwd
+n/sites/blog
+p69188
+fcwd
+n/sites/blog
+p69204
+fcwd
+n/
+p69268
+fcwd
+n/sites/blog
+"""
+PYTHON = (
+    "/opt/homebrew/Cellar/python@3.15/3.15.3/Frameworks/Python.framework/"
+    "Versions/3.15/Resources/Python.app/Contents/MacOS/Python"
+)
+PS_NAMES = f"""\
+69087 68956 sh
+69159 68956 sh
+69169 69087 {PYTHON}
+69188 68956 sh
+69204 69159 {PYTHON}
+69268 69188 {PYTHON}
+"""
+PS_ARGS = f"""\
+69087 sh -c python3 -m http.server --bind 127.0.0.1 4731 & wait
+69159 sh -c (cd / && exec python3 -m http.server --bind 127.0.0.1 4732) & wait
+69169 {PYTHON} -m http.server --bind 127.0.0.1 4731
+69188 sh -c python3 -m http.server --bind 127.0.0.1 4733 & wait
+69204 {PYTHON} -m http.server --bind 127.0.0.1 4732
+69268 {PYTHON} -m http.server --bind 127.0.0.1 4733
+"""
+
+
+@pytest.fixture
+def mac(monkeypatch):
+    """A Mac answering from the recording: mac(n) has its first n servers
+    listening and returns the list that collects the programs started."""
+
+    def listening(count: int) -> list[str]:
+        started: list[str] = []
+
+        def run(command, **_):
+            started.append(command[0])
+            if command[0] == "lsof":
+                out = LSOF_CWD if "cwd" in command else "".join(LSOF_LISTEN[:count])
+            else:
+                out = PS_ARGS if "args" in " ".join(command) else PS_NAMES
+            return subprocess.CompletedProcess(command, 0, stdout=out, stderr="")
+
+        monkeypatch.setattr(running_servers.subprocess, "run", run)
+        return started
+
+    return listening
+
+
+def test_mac_programs_started_do_not_grow_with_ports(mac):
+    """`just serve` waited up to a minute to choose a port on a Mac with 70
+    listening ports, because lsof and ps were started for each of them."""
+
+    def programs_started(ports: int) -> list[str]:
+        started = mac(ports)
+        # The first port is taken, so this also looks up who holds it.
+        plan = ServerFinder(MacOSAdapter()).plan_run(Path("/elsewhere"), http=4731)
+        assert plan["http"] == 4731 + ports
+        assert plan["http_owner"] == "/sites/blog"
+        return sorted(started)
+
+    assert programs_started(ports=3) == programs_started(ports=1)
+
+
+def test_mac_servers_keep_their_answers(mac):
+    """Reading everything at once must give the answers that asking about each
+    process gave: whole command lines, and a server sitting in "/" placed in
+    its parent's folder."""
+    mac(3)
+    servers = ServerFinder(MacOSAdapter()).find_servers()
+    assert [(s["port"], s["pid"], s["directory"]) for s in servers] == [
+        (4731, 69169, "/sites/blog"),
+        (4732, 69204, "/sites/my notes"),
+        (4733, 69268, "/sites/blog"),
+    ]
+    assert servers[1]["process"] == PYTHON
+    assert servers[1]["cmdline"] == f"{PYTHON} -m http.server --bind 127.0.0.1 4732"
+    assert servers[1]["tree"] == [
+        {
+            "pid": 69204,
+            "name": PYTHON,
+            "cmdline": f"{PYTHON} -m http.server --bind 127.0.0.1 4732",
+        },
+        {
+            "pid": 69159,
+            "name": "sh",
+            "cmdline": "sh -c (cd / && exec python3 -m http.server "
+            "--bind 127.0.0.1 4732) & wait",
+        },
+    ]
 
 
 if __name__ == "__main__":
