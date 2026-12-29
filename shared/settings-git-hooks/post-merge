@@ -1,19 +1,26 @@
 #!/usr/bin/env bash
-# Post-merge hook: rebuild tools when their source files change.
-# Runs after every `git pull` / `git merge`.
+# Post-merge hook: rebuild the installed tools when a `git pull` / `git merge` needs it.
 
 set -euo pipefail
 
-# Files changed in the merge (comparing HEAD to its first parent)
+# Worktrees share the main checkout's hooks. An install from one would point the
+# commands at a folder that is about to be deleted.
+git_dir=$(git rev-parse --path-format=absolute --git-dir)
+common_dir=$(git rev-parse --path-format=absolute --git-common-dir)
+[ "$git_dir" = "$common_dir" ] || exit 0
+
+# git sets ORIG_HEAD to where the branch was before the merge
 changed=$(git diff-tree -r --name-only --no-commit-id ORIG_HEAD HEAD 2>/dev/null || true)
 [ -z "$changed" ] && exit 0
 
-if echo "$changed" | grep -qE '^py/'; then
-    echo "⟳ py/ changed — running just global-install"
+# The commands are installed editable, so other py/ edits are live already
+if grep -qxF 'py/pyproject.toml' <<<"$changed"; then
+    echo "⟳ py/pyproject.toml changed — running just global-install"
     just global-install
 fi
 
-if echo "$changed" | grep -qE '^rust/'; then
+# Rebuild only: a Mac without rmux_helper left it out on purpose
+if grep -q '^rust/' <<<"$changed" && [ -x "${CARGO_HOME:-$HOME/.cargo}/bin/rmux_helper" ]; then
     echo "⟳ rust/ changed — running just rinstall"
     just rinstall
 fi

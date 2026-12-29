@@ -16,6 +16,7 @@ test:
     ./py/test_running_servers.py -q
     ./py/test_install_repos.py -q
     ./py/test_shell_config.py -q
+    ./py/test_post_merge_hook.py -q
     ./py/test_brew_check.py -q
     ./py/test_lg_display.py -q
     ./mac/test_wispr_hands_free.py -q
