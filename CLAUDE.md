@@ -141,7 +141,7 @@ See [chop-conventions/dev-inner-loop/guardrails.md](https://github.com/idvorkin/
 - Never remove failing tests without explicit "YES" approval
 - Never push to main directly - use feature branches and PRs
 - Never force push - can destroy history
-- Never merge PRs without human review
+- Merge PRs only as the merge line in the guardrails above says
 
 ## Code Quality Standards
 
@@ -170,7 +170,6 @@ The repository uses these linters (configured in .pre-commit-config.yaml):
 - **Clean Commits**: Each commit should be atomic and complete
 - **Logical Separation**: Separate functional changes from formatting
 - **Descriptive Messages**: Use conventional commit format when applicable
-- **No Merge Commits**: Use rebase for clean history
 - **Explicit Staging**: NEVER use `git add -A` or `git add .` - always add files explicitly by name
 
 ### Pull Request Workflow
