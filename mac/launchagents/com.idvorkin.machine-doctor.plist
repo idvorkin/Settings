@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Records what the Mac is busy with, once a minute from login; read it with
+     machine_doctor.py report. install_repos.py installs it with chop-conventions.
+     Alerts are per Mac: one that wants them has a script at
+     ~/.config/machine-doctor/alert, which gets the alert text on stdin. -->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.idvorkin.machine-doctor</string>
+	<!-- sh, because launchd expands neither ~ nor $HOME -->
+	<key>ProgramArguments</key>
+	<array>
+		<string>/bin/sh</string>
+		<string>-c</string>
+		<string>alert="$HOME/.config/machine-doctor/alert"
+[ -x "$alert" ] &amp;&amp; set -- --alert-cmd "'$alert'"
+exec "$HOME/gits/chop-conventions/skills/machine-doctor/tools/machine_doctor.py" watch --interval 60 "$@" &gt;&gt;"$HOME/Library/Logs/machine-doctor.log" 2&gt;&amp;1</string>
+	</array>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>PATH</key>
+		<string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+	</dict>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<true/>
+	<key>ThrottleInterval</key>
+	<integer>60</integer>
+	<key>ProcessType</key>
+	<string>Background</string>
+	<key>LowPriorityIO</key>
+	<true/>
+</dict>
+</plist>

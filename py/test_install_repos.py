@@ -6,6 +6,9 @@
 """Tests for install_repos.py"""
 
 import json
+import os
+import plistlib
+import subprocess
 import sys
 from pathlib import Path
 
@@ -226,6 +229,83 @@ def test_doctor_reports_a_dead_link_but_leaves_it(skills):
     assert result.exit_code == 1
     assert "old" in result.output
     assert (links / "old").is_symlink()
+
+
+ROOT = Path(__file__).resolve().parent.parent
+JOB = "com.idvorkin.machine-doctor.plist"
+
+
+def script(path: Path, body: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"#!/bin/sh\n{body}\n")
+    path.chmod(0o755)
+
+
+@pytest.fixture
+def home(tmp_path):
+    """A scratch home with this checkout as ~/settings and a launchctl that records its calls."""
+    (tmp_path / "settings").symlink_to(ROOT)
+    script(tmp_path / "bin/launchctl", 'echo "$@" >> "$HOME/launchctl.log"')
+    return tmp_path
+
+
+def install_recorder(home: Path) -> subprocess.CompletedProcess[str]:
+    env = {"HOME": str(home), "PATH": f"{home}/bin:{os.environ['PATH']}"}
+    step = ["bash", "-c", install_repos.MACHINE_DOCTOR_JOB]
+    return subprocess.run(step, env=env, capture_output=True, text=True, check=False)
+
+
+# Igor's plan for the recorder: one login job file for both Macs, and the one
+# already running on his MacBook Air, which has alerts, is not touched.
+
+
+def test_recorder_job_is_installed_and_started_once(home):
+    job = home / "Library/LaunchAgents" / JOB
+    assert install_recorder(home).returncode == 0
+    assert install_recorder(home).returncode == 0
+    assert job.read_bytes() == (ROOT / "mac/launchagents" / JOB).read_bytes()
+    assert (home / "launchctl.log").read_text().splitlines() == [
+        f"bootstrap gui/{os.getuid()} {job}"
+    ]
+
+
+def test_recorder_job_already_on_the_mac_is_left_alone(home):
+    job = home / "Library/LaunchAgents" / JOB
+    job.parent.mkdir(parents=True)
+    job.write_text("the Air's own job")
+    result = install_recorder(home)
+    assert result.returncode == 0
+    assert "left as it is" in result.stdout
+    assert job.read_text() == "the Air's own job"
+    assert not (home / "launchctl.log").exists()
+
+
+def test_recorder_job_that_does_not_start_is_retried(home):
+    script(home / "bin/launchctl", "exit 5")
+    assert install_recorder(home).returncode == 1
+    assert not (home / "Library/LaunchAgents" / JOB).exists()
+
+
+def test_recorder_samples_once_a_minute_and_alerts_only_where_asked(home):
+    script(
+        home / "gits/chop-conventions/skills/machine-doctor/tools/machine_doctor.py",
+        'printf "%s\\n" "$@"',
+    )
+    log = home / "Library/Logs/machine-doctor.log"
+    log.parent.mkdir(parents=True)
+    job = plistlib.loads((ROOT / "mac/launchagents" / JOB).read_bytes())
+    assert job["RunAtLoad"] is True
+
+    def started_with() -> list[str]:
+        log.unlink(missing_ok=True)
+        env = {"HOME": str(home), **job["EnvironmentVariables"]}
+        subprocess.run(job["ProgramArguments"], env=env, check=True)
+        return log.read_text().splitlines()
+
+    assert started_with() == ["watch", "--interval", "60"]
+    alert = home / ".config/machine-doctor/alert"
+    script(alert, "cat")
+    assert started_with()[3:] == ["--alert-cmd", f"'{alert}'"]
 
 
 if __name__ == "__main__":

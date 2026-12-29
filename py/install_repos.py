@@ -103,6 +103,21 @@ if [ -e "$map" ] || [ -L "$map" ]; then mv -n "$map" "$map.backup-$(date +%Y%m%d
 ln -s "$src" "$map"
 """
 
+# Install the login job that records what the Mac is busy with. A copy, not a link: the job must outlive a moved or
+# half-merged settings checkout. A different job already there may carry that Mac's own alerts, so it stays.
+MACHINE_DOCTOR_JOB = """
+src="$HOME/settings/mac/launchagents/com.idvorkin.machine-doctor.plist"
+job="$HOME/Library/LaunchAgents/com.idvorkin.machine-doctor.plist"
+if [ -e "$job" ]; then
+    cmp -s "$src" "$job" || echo "  ! $job differs from $src; left as it is"
+    exit 0
+fi
+mkdir -p "$(dirname "$job")" "$HOME/Library/Logs"
+cp "$src" "$job" && launchctl bootstrap "gui/$(id -u)" "$job" && exit 0
+rm -f "$job"  # so the next run tries again
+exit 1
+"""
+
 # fmt: off
 # iOS/watch apps are clone and update only: a device build needs the signing lock and an unlocked phone (just iphone).
 REPOS: list[Repo] = [
@@ -123,6 +138,10 @@ REPOS: list[Repo] = [
          install=["mkdir -p ~/.local/bin && ln -sfn \"$PWD/larry.py\" ~/.local/bin/larry"],
          marker="~/.local/bin/larry",
          note="larry: put {\"url\": ..., \"token\": <COCKPIT_CONTROL_TOKEN>} in ~/.config/larry/config.json (chmod 600)"),
+    # Home only for its login job; the skills above come from this checkout too
+    Repo(name="chop-conventions", about="agent skills, and the recorder of what the Mac is busy with",
+         install=[MACHINE_DOCTOR_JOB], home_only=True,
+         marker="~/Library/LaunchAgents/com.idvorkin.machine-doctor.plist"),
     Repo(name="bug-kit", about="shared Swift package: in-app bug reports and what's new, for the native apps"),
     # OSX apps: install to /Applications (window-sweaters to ~/Applications)
     # Alfred's `sw` keyword drives the fork's raccoon, which the brew cask lacks
