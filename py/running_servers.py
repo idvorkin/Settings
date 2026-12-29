@@ -15,6 +15,8 @@ import os
 import platform
 import subprocess
 from abc import ABC, abstractmethod
+from collections.abc import Iterator
+from functools import cached_property
 from pathlib import Path
 
 import typer
@@ -156,79 +158,84 @@ class LinuxAdapter(PlatformAdapter):
 
 
 class MacOSAdapter(PlatformAdapter):
-    """macOS implementation using lsof and ps."""
+    """macOS implementation using lsof and ps.
+
+    Each question is asked once for the whole machine and answered from that
+    reading, because starting lsof or ps per port and per ancestor took up to a
+    minute on a busy Mac. An adapter is therefore a snapshot: make a new one to
+    see changes.
+    """
 
     def get_listening_ports(self) -> dict[int, int]:
-        ports = {}
-        try:
-            result = subprocess.run(
-                ["lsof", "-iTCP", "-sTCP:LISTEN", "-nP", "-F", "pn"],
-                capture_output=True,
-                text=True,
-            )
-            current_pid = None
-            for line in result.stdout.splitlines():
-                if line.startswith("p"):
-                    current_pid = int(line[1:])
-                elif line.startswith("n") and current_pid:
-                    addr = line[1:]
-                    if ":" in addr:
-                        port_str = addr.rsplit(":", 1)[-1]
-                        try:
-                            port = int(port_str)
-                            ports[port] = current_pid
-                        except ValueError:
-                            pass
-        except FileNotFoundError:
-            pass
-        return ports
+        return dict(self._listening_ports)
 
     def get_process_cwd(self, pid: int) -> Path | None:
-        try:
-            result = subprocess.run(
-                ["lsof", "-p", str(pid), "-Fn", "-a", "-d", "cwd"],
-                capture_output=True,
-                text=True,
-            )
-            for line in result.stdout.splitlines():
-                if line.startswith("n"):
-                    return Path(line[1:])
-        except FileNotFoundError:
-            pass
-        return None
+        return self._cwds.get(pid)
 
     def get_process_name(self, pid: int) -> str | None:
-        try:
-            result = subprocess.run(
-                ["ps", "-p", str(pid), "-o", "comm="],
-                capture_output=True,
-                text=True,
-            )
-            return result.stdout.strip() or None
-        except FileNotFoundError:
-            return None
+        return self._parents_and_names.get(pid, (None, None))[1]
 
     def get_process_cmdline(self, pid: int) -> str | None:
-        try:
-            result = subprocess.run(
-                ["ps", "-p", str(pid), "-o", "args="],
-                capture_output=True,
-                text=True,
-            )
-            return result.stdout.strip() or None
-        except FileNotFoundError:
-            return None
+        return self._cmdlines.get(pid)
 
     def get_parent_pid(self, pid: int) -> int | None:
+        return self._parents_and_names.get(pid, (None, None))[0]
+
+    @cached_property
+    def _listening_ports(self) -> dict[int, int]:
+        ports = {}
+        for pid, addr in self._lsof_names("-iTCP", "-sTCP:LISTEN", "-nP"):
+            try:
+                ports[int(addr.rsplit(":", 1)[-1])] = pid
+            except ValueError:
+                pass
+        return ports
+
+    @cached_property
+    def _cwds(self) -> dict[int, Path]:
+        return {pid: Path(name) for pid, name in self._lsof_names("-d", "cwd")}
+
+    @cached_property
+    def _parents_and_names(self) -> dict[int, tuple[int, str | None]]:
+        processes = {}
+        for line in self._read_lines("ps", "-axww", "-o", "pid=,ppid=,comm="):
+            pid, ppid, *name = line.split(None, 2)
+            processes[int(pid)] = (int(ppid), name[0].strip() if name else None)
+        return processes
+
+    @cached_property
+    def _cmdlines(self) -> dict[int, str]:
+        # Its own ps call: names and arguments both hold spaces, so one line
+        # carrying both could not be split apart.
+        cmdlines = {}
+        for line in self._read_lines("ps", "-axww", "-o", "pid=,args="):
+            pid, *args = line.split(None, 1)
+            if args:
+                cmdlines[int(pid)] = args[0].strip()
+        return cmdlines
+
+    def _lsof_names(self, *selection: str) -> Iterator[tuple[int, str]]:
+        """Yield (pid, name) for every file lsof selects."""
+        pid = None
+        for line in self._read_lines("lsof", *selection, "-Fpn"):
+            if line.startswith("p"):
+                pid = int(line[1:])
+            elif line.startswith("n") and pid is not None:
+                yield pid, line[1:]
+
+    @staticmethod
+    def _read_lines(*command: str) -> list[str]:
         try:
+            # errors="replace": this reads every process on the machine, and one
+            # with undecodable arguments must not fail the whole reading.
             result = subprocess.run(
-                ["ps", "-p", str(pid), "-o", "ppid="],
-                capture_output=True,
-                text=True,
+                command, capture_output=True, text=True, errors="replace"
             )
-            return int(result.stdout.strip()) if result.stdout.strip() else None
-        except (FileNotFoundError, ValueError):
-            return None
+        except FileNotFoundError:
+            return []
+        # Not splitlines(), which would also break a line at characters such as
+        # U+2028 inside an argument.
+        return [line for line in result.stdout.split("\n") if line.strip()]
 
 
 def get_adapter() -> PlatformAdapter:
