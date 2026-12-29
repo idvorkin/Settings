@@ -28,9 +28,7 @@ exec "$HOME/gits/chop-conventions/skills/machine-doctor/tools/machine_doctor.py"
 	<true/>
 	<key>ThrottleInterval</key>
 	<integer>60</integer>
-	<key>ProcessType</key>
-	<string>Background</string>
-	<key>LowPriorityIO</key>
-	<true/>
+	<!-- No ProcessType Background: on a Mac busy with builds it stretches a
+	     2-second sample past 30 seconds, and the history gets gaps. -->
 </dict>
 </plist>
