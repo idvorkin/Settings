@@ -23,6 +23,15 @@ Check that it has the Claude Code skills it needs, and see which apps it lacks:
 The lists are in `py/install_repos.py`. A Mac with `/opt/facebook` is the work Mac; home-only entries, such as
 Live Control and the `mac-driver` skill, are left off it.
 
+Installing `chop-conventions` also starts a recorder at login (`mac/launchagents/com.idvorkin.machine-doctor.plist`),
+which notes once a minute what the Mac is busy with. To read it:
+
+```sh
+~/gits/chop-conventions/skills/machine-doctor/tools/machine_doctor.py report --since 1h
+```
+
+It sends no alerts unless that Mac has a script at `~/.config/machine-doctor/alert`, which gets the alert text on stdin.
+
 ## Mac apps
 
 What a new Mac gets, each cloned into `~/gits/<repo>`:
