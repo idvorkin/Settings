@@ -108,11 +108,16 @@ ln -s "$src" "$map"
 MACHINE_DOCTOR_JOB = """
 src="$HOME/settings/mac/launchagents/com.idvorkin.machine-doctor.plist"
 job="$HOME/Library/LaunchAgents/com.idvorkin.machine-doctor.plist"
+service="gui/$(id -u)/com.idvorkin.machine-doctor"
 if [ -e "$job" ]; then
-    cmp -s "$src" "$job" || echo "  ! $job differs from $src; left as it is"
+    cmp -s "$src" "$job" || echo "  ! $job differs from $src; left as it is." \
+        "To switch, delete it and run install_repos.py install chop-conventions"
     exit 0
 fi
 mkdir -p "$(dirname "$job")" "$HOME/Library/Logs"
+# A deleted job stays loaded, and launchd refuses a second one with its label; bootout can return before it is gone
+launchctl bootout "$service" 2>/dev/null
+for _ in $(seq 20); do launchctl print "$service" >/dev/null 2>&1 || break; sleep 1; done
 cp "$src" "$job" && launchctl bootstrap "gui/$(id -u)" "$job" && exit 0
 rm -f "$job"  # so the next run tries again
 exit 1

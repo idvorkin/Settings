@@ -243,9 +243,22 @@ def script(path: Path, body: str) -> None:
 
 @pytest.fixture
 def home(tmp_path):
-    """A scratch home with this checkout as ~/settings and a launchctl that records its calls."""
+    """A scratch home with this checkout as ~/settings and a stand-in launchctl.
+
+    Like launchd, it refuses to load a label that is still loaded.
+    """
     (tmp_path / "settings").symlink_to(ROOT)
-    script(tmp_path / "bin/launchctl", 'echo "$@" >> "$HOME/launchctl.log"')
+    script(
+        tmp_path / "bin/launchctl",
+        """
+case $1 in
+    print) [ -e "$HOME/loaded" ]; exit ;;
+    bootout) rm "$HOME/loaded" || exit 3 ;;
+    bootstrap) [ ! -e "$HOME/loaded" ] || exit 5; cp "$3" "$HOME/loaded" ;;
+esac
+echo "$@" >> "$HOME/launchctl.log"
+""",
+    )
     return tmp_path
 
 
@@ -269,19 +282,27 @@ def test_recorder_job_is_installed_and_started_once(home):
     ]
 
 
-def test_recorder_job_already_on_the_mac_is_left_alone(home):
+def test_recorder_job_already_on_the_mac_stays_until_deleted(home):
     job = home / "Library/LaunchAgents" / JOB
     job.parent.mkdir(parents=True)
     job.write_text("the Air's own job")
+    (home / "loaded").write_text("the Air's own job")
     result = install_recorder(home)
     assert result.returncode == 0
     assert "left as it is" in result.stdout
     assert job.read_text() == "the Air's own job"
     assert not (home / "launchctl.log").exists()
 
+    # The switch the message names, with the old job still loaded
+    assert "delete it and run install_repos.py install" in result.stdout
+    job.unlink()
+    assert install_recorder(home).returncode == 0
+    shared = (ROOT / "mac/launchagents" / JOB).read_bytes()
+    assert (home / "loaded").read_bytes() == shared == job.read_bytes()
+
 
 def test_recorder_job_that_does_not_start_is_retried(home):
-    script(home / "bin/launchctl", "exit 5")
+    script(home / "bin/launchctl", "exit 5")  # its answer when a job cannot load
     assert install_recorder(home).returncode == 1
     assert not (home / "Library/LaunchAgents" / JOB).exists()
 
