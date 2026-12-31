@@ -304,7 +304,7 @@ def running(mac) -> bytes:
 
 
 def has_own_job(mac, command: list[str], **keys: object) -> bytes:
-    """A Mac like Igor's MacBook Air: its job starts the script itself, with alerts."""
+    """A Mac with a job of its own, running and on disk."""
     job = {"Label": LABEL, "ProgramArguments": command, "RunAtLoad": True, **keys}
     raw = plistlib.dumps(job)
     for path in (job_file(mac), mac.home / "loaded" / LABEL):
@@ -370,7 +370,7 @@ def test_recorder_job_already_on_the_mac_stays_until_replaced(mac):
 
 @needs_tool
 def test_replacing_the_earlier_shared_job_moves_no_alert(mac):
-    """ig-mbp-home's case: the shared plist as it was installed before, sh first."""
+    """The shared plist as it was installed before: sh first, no alert command of its own."""
     old = SHARED.read_bytes()
     for path in (job_file(mac), mac.home / "loaded" / LABEL):
         path.parent.mkdir(parents=True, exist_ok=True)

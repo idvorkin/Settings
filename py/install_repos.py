@@ -342,7 +342,7 @@ def alert_script(command: str, env: dict[str, str]) -> str:
 def not_carried_over(
     job: dict[str, Any], rest: list[str], shared: dict[str, Any]
 ) -> list[str]:
-    """Names, never values, of what a job has and the shared one lacks or sets otherwise."""
+    """Names, never values: every option of a different command, and each key the shared job sets otherwise or lacks."""
     options: list[str] = []
     command = shared["ProgramArguments"]
     if job["ProgramArguments"][-len(command) :] != command:
