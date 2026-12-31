@@ -3,8 +3,9 @@
 //
 //   <bundle id>|<focused element role>|<focused window subrole>
 //
-// Prints nothing and exits 1 without Accessibility access, so the caller falls
-// back to System Events; why goes to stderr, which the caller logs. Built on demand into ~/.cache by the caller.
+// Prints nothing and exits 2 without Accessibility access (1 for any other
+// failure), so the caller falls back to System Events and tells Igor to grant it;
+// why goes to stderr, which the caller logs. Built on demand into ~/.cache by the caller.
 
 import AppKit
 import ApplicationServices
@@ -19,13 +20,13 @@ func string(_ element: CFTypeRef?, _ name: String) -> String {
     return attribute(element as! AXUIElement, name) as? String ?? "none"
 }
 
-func fail(_ why: String) -> Never {
+func fail(_ why: String, code: Int32 = 1) -> Never {
     FileHandle.standardError.write("wispr_focus: \(why)\n".data(using: .utf8)!)
-    exit(1)
+    exit(code)
 }
 
 guard AXIsProcessTrusted() else {
-    fail("no Accessibility access for this process (or the app that launched it)")
+    fail("no Accessibility access for this process (or the app that launched it)", code: 2)
 }
 guard let front = NSWorkspace.shared.frontmostApplication else { fail("no frontmost app") }
 let app = AXUIElementCreateApplication(front.processIdentifier)
