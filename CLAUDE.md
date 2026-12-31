@@ -138,7 +138,7 @@ Superseded by skills — use the skill, not a convention doc:
 
 See [chop-conventions/dev-inner-loop/guardrails.md](https://github.com/idvorkin/chop-conventions/blob/main/dev-inner-loop/guardrails.md).
 
-- Never remove failing tests without explicit "YES" approval
+- Never remove failing tests without Igor's yes
 - Never push to main directly - use feature branches and PRs
 - Never force push - can destroy history
 - Merge PRs only as the merge line in the guardrails above says
