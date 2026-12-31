@@ -13,12 +13,18 @@ the checkout; they run after a clone, when the pull moved HEAD, or when the
 repo's marker (what the install leaves behind) is missing.
 """
 
+import argparse
 import json
+import os
+import plistlib
+import re
+import shlex
 import subprocess
 import sys
+import time
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 import typer
 from pydantic import BaseModel, Field
@@ -103,25 +109,8 @@ if [ -e "$map" ] || [ -L "$map" ]; then mv -n "$map" "$map.backup-$(date +%Y%m%d
 ln -s "$src" "$map"
 """
 
-# Install the login job that records what the Mac is busy with. A copy, not a link: the job must outlive a moved or
-# half-merged settings checkout. A different job already there may carry that Mac's own alerts, so it stays.
-MACHINE_DOCTOR_JOB = """
-src="$HOME/settings/mac/launchagents/com.idvorkin.machine-doctor.plist"
-job="$HOME/Library/LaunchAgents/com.idvorkin.machine-doctor.plist"
-service="gui/$(id -u)/com.idvorkin.machine-doctor"
-if [ -e "$job" ]; then
-    cmp -s "$src" "$job" || echo "  ! $job differs from $src; left as it is." \
-        "To switch, delete it and run install_repos.py install chop-conventions"
-    exit 0
-fi
-mkdir -p "$(dirname "$job")" "$HOME/Library/Logs"
-# A deleted job stays loaded, and launchd refuses a second one with its label; bootout can return before it is gone
-launchctl bootout "$service" 2>/dev/null
-for _ in $(seq 20); do launchctl print "$service" >/dev/null 2>&1 || break; sleep 1; done
-cp "$src" "$job" && launchctl bootstrap "gui/$(id -u)" "$job" && exit 0
-rm -f "$job"  # so the next run tries again
-exit 1
-"""
+# The settings checkout brings the job's plist, so the step runs this script from there.
+MACHINE_DOCTOR_JOB = '"$HOME/settings/py/install_repos.py" machine-doctor'
 
 # fmt: off
 # iOS/watch apps are clone and update only: each app's own justfile builds and installs it on a device.
@@ -334,6 +323,111 @@ def install(
         if repo.note:
             notes.append(repo.note)
     report(failed, notes)
+
+
+def split_alert(args: list[str]) -> tuple[str | None, list[str]]:
+    """The --alert-cmd of a job's command, and the rest of the command."""
+    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    parser.add_argument("--alert-cmd")
+    found, rest = parser.parse_known_args(args)
+    return found.alert_cmd or None, rest
+
+
+def alert_script(command: str, env: dict[str, str]) -> str:
+    # The shared job sets a PATH of its own, which may lack the folder of this Mac's alert tool.
+    exports = [f"export {name}={shlex.quote(value)}" for name, value in env.items()]
+    return "\n".join(["#!/bin/sh", *exports, command, ""])
+
+
+def not_carried_over(
+    job: dict[str, Any], rest: list[str], shared: dict[str, Any]
+) -> list[str]:
+    """Names, never values: every option of a different command, and each key the shared job sets otherwise or lacks."""
+    options: list[str] = []
+    command = shared["ProgramArguments"]
+    if job["ProgramArguments"][-len(command) :] != command:
+        # Also inside a `sh -c` line, whose options are not arguments of their own
+        options = re.findall(r"(?<![\w-])--[a-z][\w-]*", " ".join(rest))
+    ours = {"ProgramArguments", "AssociatedBundleIdentifiers"}
+    keys = [key for key in job if key not in ours and job[key] != shared.get(key)]
+    return [*dict.fromkeys(options), *keys]
+
+
+@app.command("machine-doctor")
+def machine_doctor(
+    replace: Annotated[
+        bool,
+        typer.Option(
+            "--replace",
+            help="Replace a different job, keeping a copy and its alert command",
+        ),
+    ] = False,
+):
+    """Start the recorder of what this Mac is busy with at login, as Machine Doctor."""
+    label, name = "com.idvorkin.machine-doctor", "Machine Doctor"
+    source = Path(__file__).resolve().parent.parent / f"mac/launchagents/{label}.plist"
+    shared = plistlib.loads(source.read_bytes())
+    plist = Path.home() / f"Library/LaunchAgents/{label}.plist"
+    program = (
+        Path.home() / f"Applications/Background items/{name}.app/Contents/MacOS/{name}"
+    )
+    old = plist.read_bytes() if plist.exists() else None
+
+    if old is not None:
+        job = plistlib.loads(old)
+        wanted = {
+            **shared,
+            "ProgramArguments": [str(program), *shared["ProgramArguments"]],
+            "AssociatedBundleIdentifiers": label,
+        }
+        if job == wanted and program.exists():
+            console.print(f"  [dim]✓ {name} already installed[/dim]")
+            return
+        if not replace:
+            # It may carry this Mac's own settings, and replacing it brings a macOS notice.
+            print(
+                f"  ! {plist} differs from the shared job; left as it is. "
+                "To replace it, run install_repos.py machine-doctor --replace"
+            )
+            return
+        command, rest = split_alert(job["ProgramArguments"])
+        alert = Path.home() / ".config/machine-doctor/alert"
+        if command and alert.exists():
+            if not os.access(alert, os.X_OK):
+                print(f"  ! {alert} is not executable, so alerts would stop")
+                raise typer.Exit(1)
+            print(f"  ! {alert} was already there and stays; it now gets the alerts")
+        elif command:
+            alert.parent.mkdir(parents=True, exist_ok=True)
+            alert.write_text(alert_script(command, job.get("EnvironmentVariables", {})))
+            alert.chmod(0o700)
+            print(f"  The alert command moved to {alert}")
+        STATE.mkdir(parents=True, exist_ok=True)
+        copy = STATE / f"{label}.{time.strftime('%Y%m%d-%H%M%S')}.plist"
+        copy.write_bytes(old)
+        print(f"  The old job is kept as {copy}")
+        if lost := not_carried_over(job, rest, shared):
+            print(f"  ! Not carried over from it: {', '.join(lost)}")
+            if not command:
+                print(f"  ! No alert command found in it; alerts need {alert}")
+
+    (Path.home() / "Library/Logs").mkdir(parents=True, exist_ok=True)
+    tool = GITS / "chop-conventions/skills/background-item/background_item.py"
+    if runner.run([str(tool), "install", "--name", name, str(source)]):
+        return
+    if old is None:
+        plist.unlink(missing_ok=True)  # so the next run tries again
+        raise typer.Exit(1)
+    # The tool can fail before or after it stopped the old job.
+    if plist.read_bytes() != old:
+        plist.write_bytes(old)
+    domain = f"gui/{os.getuid()}"
+    loaded = runner.output(["launchctl", "print", f"{domain}/{label}"]) is not None
+    if loaded or runner.run(["launchctl", "bootstrap", domain, str(plist)]):
+        print("  ! Not replaced; the old job is back")
+    else:
+        print(f"  ! Not replaced, and the old job did not start: {plist}")
+    raise typer.Exit(1)
 
 
 @app.command("list")
