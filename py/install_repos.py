@@ -124,7 +124,8 @@ exit 1
 """
 
 # fmt: off
-# iOS/watch apps are clone and update only: a device build needs the signing lock and an unlocked phone (just iphone).
+# iOS/watch apps are clone and update only: each app's own justfile builds and installs it on a device.
+# What a locked Mac or phone stops: https://github.com/idvorkin/chop-conventions/blob/main/skills/ios-codev/locked-mac.md
 REPOS: list[Repo] = [
     # OS: what the Mac runs on
     Repo(name="alfred", about="Alfred workflows (Igor Tools), including y", install=[ALFRED_LINK_PREFS],
