@@ -24,13 +24,18 @@ The lists are in `py/install_repos.py`. A Mac with `/opt/facebook` is the work M
 Live Control, are left off it.
 
 Installing `chop-conventions` also starts a recorder at login (`mac/launchagents/com.idvorkin.machine-doctor.plist`),
-which notes once a minute what the Mac is busy with. To read it:
+which notes once a minute what the Mac is busy with. macOS lists it as Machine Doctor: it runs under a small app of that
+name, which needs Xcode's command line tools and an Apple Development signature, or the finished app copied from a Mac
+that has them (`~/Applications/Background items/Machine Doctor.app`). To read what it noted:
 
 ```sh
 ~/gits/chop-conventions/skills/machine-doctor/tools/machine_doctor.py report --since 1h
 ```
 
 It sends no alerts unless that Mac has a script at `~/.config/machine-doctor/alert`, which gets the alert text on stdin.
+
+A Mac that already has a different job keeps it. To replace that one, run `./py/install_repos.py machine-doctor --replace`:
+it moves the job's own alert command to that script and keeps a copy of the old job in `~/.local/state/install_repos`.
 
 ## Mac apps
 

@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!-- Records what the Mac is busy with, once a minute from login; read it with
-     machine_doctor.py report. install_repos.py installs it with chop-conventions.
+     machine_doctor.py report. `install_repos.py machine-doctor` installs it under
+     an app of its own, so macOS calls it Machine Doctor and not sh.
      Alerts are per Mac: one that wants them has a script at
      ~/.config/machine-doctor/alert, which gets the alert text on stdin. -->
 <plist version="1.0">

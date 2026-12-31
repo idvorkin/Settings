@@ -6,7 +6,6 @@
 """Tests for install_repos.py"""
 
 import json
-import os
 import plistlib
 import subprocess
 import sys
@@ -232,7 +231,15 @@ def test_doctor_reports_a_dead_link_but_leaves_it(skills):
 
 
 ROOT = Path(__file__).resolve().parent.parent
-JOB = "com.idvorkin.machine-doctor.plist"
+LABEL = "com.idvorkin.machine-doctor"
+SHARED = ROOT / f"mac/launchagents/{LABEL}.plist"
+CONVENTIONS = Path.home() / "gits/chop-conventions/skills"
+BACKGROUND_ITEM = CONVENTIONS / "background-item"
+
+needs_tool = pytest.mark.skipif(
+    sys.platform != "darwin" or not (BACKGROUND_ITEM / "scratch_mac.py").exists(),
+    reason="needs a Mac with chop-conventions in ~/gits, whose background-item installs the job",
+)
 
 
 def script(path: Path, body: str) -> None:
@@ -242,89 +249,178 @@ def script(path: Path, body: str) -> None:
 
 
 @pytest.fixture
-def home(tmp_path):
-    """A scratch home with this checkout as ~/settings and a stand-in launchctl.
+def mac(tmp_path):
+    """The background-item tool's own scratch Mac, with this checkout as ~/settings.
 
-    Like launchd, it refuses to load a label that is still loaded.
+    Its launchctl is swapped for one that, like launchd, refuses a label that is
+    still loaded, and any program named in ~/refused.
     """
-    (tmp_path / "settings").symlink_to(ROOT)
+    sys.path.insert(0, str(BACKGROUND_ITEM))
+    from scratch_mac import ScratchMac
+
+    mac = ScratchMac(tmp_path)
+    (mac.home / "settings").symlink_to(ROOT)
+    skills = mac.home / "gits/chop-conventions/skills"
+    skills.mkdir(parents=True)
+    (skills / "background-item").symlink_to(BACKGROUND_ITEM)
+    script(skills / "machine-doctor/tools/machine_doctor.py", 'printf "%s\\n" "$@"')
     script(
-        tmp_path / "bin/launchctl",
+        tmp_path / "commands/launchctl",
         """
+echo "launchctl $*" >> "$HOME/calls"
+mkdir -p "$HOME/loaded"
 case $1 in
-    print) [ -e "$HOME/loaded" ]; exit ;;
-    bootout) rm "$HOME/loaded" || exit 3 ;;
-    bootstrap) [ ! -e "$HOME/loaded" ] || exit 5; cp "$3" "$HOME/loaded" ;;
+    print) [ -e "$HOME/loaded/$(basename "$2")" ] ;;
+    bootout) rm "$HOME/loaded/$(basename "$2")" || exit 3 ;;
+    bootstrap)
+        [ ! -e "$HOME/loaded/$(basename "$3" .plist)" ] || exit 5
+        [ ! -e "$HOME/refused" ] || ! grep -qf "$HOME/refused" "$3" || exit 5
+        cp "$3" "$HOME/loaded/$(basename "$3" .plist)" ;;
 esac
-echo "$@" >> "$HOME/launchctl.log"
 """,
     )
-    return tmp_path
+    return mac
 
 
-def install_recorder(home: Path) -> subprocess.CompletedProcess[str]:
-    env = {"HOME": str(home), "PATH": f"{home}/bin:{os.environ['PATH']}"}
-    step = ["bash", "-c", install_repos.MACHINE_DOCTOR_JOB]
-    return subprocess.run(step, env=env, capture_output=True, text=True, check=False)
+def install_recorder(mac) -> subprocess.CompletedProcess[str]:
+    """What `install_repos.py install chop-conventions` runs in the checkout."""
+    [repo] = [r for r in install_repos.REPOS if r.name == "chop-conventions"]
+    [step] = repo.install
+    return mac.run("bash", "-c", step)
 
 
-# Igor's plan for the recorder: one login job file for both Macs, and the one
-# already running on his MacBook Air, which has alerts, is not touched.
+def replace_recorder(mac) -> subprocess.CompletedProcess[str]:
+    installer = ROOT / "py/install_repos.py"
+    return mac.run(sys.executable, installer, "machine-doctor", "--replace")
 
 
-def test_recorder_job_is_installed_and_started_once(home):
-    job = home / "Library/LaunchAgents" / JOB
-    assert install_recorder(home).returncode == 0
-    assert install_recorder(home).returncode == 0
-    assert job.read_bytes() == (ROOT / "mac/launchagents" / JOB).read_bytes()
-    assert (home / "launchctl.log").read_text().splitlines() == [
-        f"bootstrap gui/{os.getuid()} {job}"
-    ]
+def job_file(mac) -> Path:
+    return mac.agents / f"{LABEL}.plist"
 
 
-def test_recorder_job_already_on_the_mac_stays_until_deleted(home):
-    job = home / "Library/LaunchAgents" / JOB
-    job.parent.mkdir(parents=True)
-    job.write_text("the Air's own job")
-    (home / "loaded").write_text("the Air's own job")
-    result = install_recorder(home)
-    assert result.returncode == 0
-    assert "left as it is" in result.stdout
-    assert job.read_text() == "the Air's own job"
-    assert not (home / "launchctl.log").exists()
-
-    # The switch the message names, with the old job still loaded
-    assert "delete it and run install_repos.py install" in result.stdout
-    job.unlink()
-    assert install_recorder(home).returncode == 0
-    shared = (ROOT / "mac/launchagents" / JOB).read_bytes()
-    assert (home / "loaded").read_bytes() == shared == job.read_bytes()
+def running(mac) -> bytes:
+    """The plist launchd holds, which can differ from the file."""
+    return (mac.home / "loaded" / LABEL).read_bytes()
 
 
-def test_recorder_job_that_does_not_start_is_retried(home):
-    script(home / "bin/launchctl", "exit 5")  # its answer when a job cannot load
-    assert install_recorder(home).returncode == 1
-    assert not (home / "Library/LaunchAgents" / JOB).exists()
+def has_own_job(mac, command: list[str], **keys: object) -> bytes:
+    """A Mac like Igor's MacBook Air: its job starts the script itself, with alerts."""
+    job = {"Label": LABEL, "ProgramArguments": command, "RunAtLoad": True, **keys}
+    raw = plistlib.dumps(job)
+    for path in (job_file(mac), mac.home / "loaded" / LABEL):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(raw)
+    return raw
 
 
-def test_recorder_samples_once_a_minute_and_alerts_only_where_asked(home):
-    script(
-        home / "gits/chop-conventions/skills/machine-doctor/tools/machine_doctor.py",
-        'printf "%s\\n" "$@"',
+def with_alerts(command: str) -> list[str]:
+    return ["/x/machine_doctor.py", "watch", "--alert-cmd", command]
+
+
+# Igor's plan for the recorder: one login job file for both Macs, and the one already
+# running on the MacBook Air, which has alerts, changes only when asked. On December 31,
+# 2026 Igor added that macOS must say what the item is: Machine Doctor, not sh or uv.
+
+
+@needs_tool
+def test_recorder_job_is_installed_and_started_once(mac):
+    assert install_recorder(mac).returncode == 0
+    before = mac.calls("launchctl bootstrap")
+    again = install_recorder(mac)
+    assert again.returncode == 0 and "Machine Doctor already installed" in again.stdout
+    assert mac.calls("launchctl bootstrap") == before and len(before) == 1
+
+    job = plistlib.loads(running(mac))
+    app = mac.home / "Applications/Background items/Machine Doctor.app"
+    assert job["ProgramArguments"][0] == f"{app}/Contents/MacOS/Machine Doctor"
+    assert job["AssociatedBundleIdentifiers"] == mac.bundle_id("Machine Doctor")
+    shared = plistlib.loads(SHARED.read_bytes())
+    assert job["ProgramArguments"][1:] == shared["ProgramArguments"]
+
+
+@needs_tool
+def test_recorder_job_already_on_the_mac_stays_until_replaced(mac):
+    old = has_own_job(
+        mac,
+        with_alerts("my-alert --to 'the Air'"),
+        EnvironmentVariables={"PATH": f"{mac.home}/own tools:/usr/bin:/bin"},
     )
-    log = home / "Library/Logs/machine-doctor.log"
-    log.parent.mkdir(parents=True)
-    job = plistlib.loads((ROOT / "mac/launchagents" / JOB).read_bytes())
+    result = install_recorder(mac)
+    assert result.returncode == 0
+    assert "install_repos.py machine-doctor --replace" in result.stdout
+    assert job_file(mac).read_bytes() == running(mac) == old
+    assert mac.calls("launchctl") == []
+
+    result = replace_recorder(mac)
+    assert result.returncode == 0, result.stdout + result.stderr
+    first = plistlib.loads(running(mac))["ProgramArguments"][0]
+    assert Path(first).name == "Machine Doctor"
+    [kept] = (mac.home / ".local/state/install_repos").glob("*.plist")
+    assert kept.read_bytes() == old
+
+    # The alert still finds its own tool, under the PATH the shared job sets
+    script(mac.home / "own tools/my-alert", 'echo "$@"; cat')
+    alert = mac.home / ".config/machine-doctor/alert"
+    env = {"HOME": str(mac.home), "PATH": "/usr/bin:/bin"}
+    said = subprocess.run(
+        [alert], input="hot", env=env, capture_output=True, text=True, check=True
+    )
+    assert said.stdout == "--to the Air\nhot"
+
+
+@needs_tool
+def test_replacing_keeps_an_alert_script_already_there(mac):
+    alert = mac.home / ".config/machine-doctor/alert"
+    script(alert, "echo mine")
+    mine = alert.read_text()
+    old = has_own_job(mac, with_alerts("other"))
+    alert.chmod(0o644)  # the shared job would skip it, and alerts would stop
+    assert replace_recorder(mac).returncode == 1
+    assert running(mac) == old
+    alert.chmod(0o755)
+    assert replace_recorder(mac).returncode == 0
+    assert alert.read_text() == mine
+
+
+@needs_tool
+@pytest.mark.parametrize("why", ["does not load", "no signature"])
+def test_failed_replace_leaves_the_old_job_running(mac, why):
+    old = has_own_job(mac, with_alerts("my-alert"))
+    if why == "does not load":
+        (mac.home / "refused").write_text("Machine Doctor.app\n")
+    else:
+        (mac.home / "identities").write_text("     0 valid identities found\n")
+    result = replace_recorder(mac)
+    assert result.returncode == 1
+    assert "the old job is back" in result.stdout
+    assert job_file(mac).read_bytes() == running(mac) == old
+
+
+@needs_tool
+def test_recorder_job_that_does_not_start_is_retried(mac):
+    (mac.home / "refused").write_text("Machine Doctor.app\n")
+    assert install_recorder(mac).returncode == 1
+    assert not job_file(mac).exists()
+    (mac.home / "refused").unlink()
+    assert install_recorder(mac).returncode == 0
+    assert job_file(mac).read_bytes() == running(mac)
+
+
+@needs_tool
+def test_recorder_samples_once_a_minute_and_alerts_only_where_asked(mac):
+    assert install_recorder(mac).returncode == 0
+    job = plistlib.loads(job_file(mac).read_bytes())
     assert job["RunAtLoad"] is True
+    log = mac.home / "Library/Logs/machine-doctor.log"
 
     def started_with() -> list[str]:
         log.unlink(missing_ok=True)
-        env = {"HOME": str(home), **job["EnvironmentVariables"]}
+        env = {"HOME": str(mac.home), **job["EnvironmentVariables"]}
         subprocess.run(job["ProgramArguments"], env=env, check=True)
         return log.read_text().splitlines()
 
     assert started_with() == ["watch", "--interval", "60"]
-    alert = home / ".config/machine-doctor/alert"
+    alert = mac.home / ".config/machine-doctor/alert"
     script(alert, "cat")
     assert started_with()[3:] == ["--alert-cmd", f"'{alert}'"]
 
