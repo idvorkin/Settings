@@ -13,9 +13,11 @@ the checkout; they run after a clone, when the pull moved HEAD, or when the
 repo's marker (what the install leaves behind) is missing.
 """
 
+import argparse
 import json
 import os
 import plistlib
+import re
 import shlex
 import subprocess
 import sys
@@ -323,21 +325,32 @@ def install(
     report(failed, notes)
 
 
-def alert_script(job: dict[str, Any]) -> str | None:
-    """The job's own --alert-cmd as a script that acts as it did there, or None when it has none."""
-    args: list[str] = job["ProgramArguments"]
-    command = None
-    for arg, following in zip(args, [*args[1:], ""]):
-        if arg == "--alert-cmd":
-            command = following
-        elif arg.startswith("--alert-cmd="):
-            command = arg.partition("=")[2]
-    if not command:
-        return None
+def split_alert(args: list[str]) -> tuple[str | None, list[str]]:
+    """The --alert-cmd of a job's command, and the rest of the command."""
+    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    parser.add_argument("--alert-cmd")
+    found, rest = parser.parse_known_args(args)
+    return found.alert_cmd or None, rest
+
+
+def alert_script(command: str, env: dict[str, str]) -> str:
     # The shared job sets a PATH of its own, which may lack the folder of this Mac's alert tool.
-    env = job.get("EnvironmentVariables", {})
     exports = [f"export {name}={shlex.quote(value)}" for name, value in env.items()]
     return "\n".join(["#!/bin/sh", *exports, command, ""])
+
+
+def not_carried_over(
+    job: dict[str, Any], rest: list[str], shared: dict[str, Any]
+) -> list[str]:
+    """Names, never values, of what a job has and the shared one lacks or sets otherwise."""
+    options: list[str] = []
+    command = shared["ProgramArguments"]
+    if job["ProgramArguments"][-len(command) :] != command:
+        # Also inside a `sh -c` line, whose options are not arguments of their own
+        options = re.findall(r"(?<![\w-])--[a-z][\w-]*", " ".join(rest))
+    ours = {"ProgramArguments", "AssociatedBundleIdentifiers"}
+    keys = [key for key in job if key not in ours and job[key] != shared.get(key)]
+    return [*dict.fromkeys(options), *keys]
 
 
 @app.command("machine-doctor")
@@ -377,22 +390,26 @@ def machine_doctor(
                 "To replace it, run install_repos.py machine-doctor --replace"
             )
             return
-        script = alert_script(job)
+        command, rest = split_alert(job["ProgramArguments"])
         alert = Path.home() / ".config/machine-doctor/alert"
-        if script and alert.exists():
+        if command and alert.exists():
             if not os.access(alert, os.X_OK):
                 print(f"  ! {alert} is not executable, so alerts would stop")
                 raise typer.Exit(1)
             print(f"  ! {alert} was already there and stays; it now gets the alerts")
-        elif script:
+        elif command:
             alert.parent.mkdir(parents=True, exist_ok=True)
-            alert.write_text(script)
+            alert.write_text(alert_script(command, job.get("EnvironmentVariables", {})))
             alert.chmod(0o700)
             print(f"  The alert command moved to {alert}")
         STATE.mkdir(parents=True, exist_ok=True)
         copy = STATE / f"{label}.{time.strftime('%Y%m%d-%H%M%S')}.plist"
         copy.write_bytes(old)
         print(f"  The old job is kept as {copy}")
+        if lost := not_carried_over(job, rest, shared):
+            print(f"  ! Not carried over from it: {', '.join(lost)}")
+            if not command:
+                print(f"  ! No alert command found in it; alerts need {alert}")
 
     (Path.home() / "Library/Logs").mkdir(parents=True, exist_ok=True)
     tool = GITS / "chop-conventions/skills/background-item/background_item.py"

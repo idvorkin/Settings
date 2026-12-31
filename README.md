@@ -35,7 +35,8 @@ that has them (`~/Applications/Background items/Machine Doctor.app`). To read wh
 It sends no alerts unless that Mac has a script at `~/.config/machine-doctor/alert`, which gets the alert text on stdin.
 
 A Mac that already has a different job keeps it. To replace that one, run `./py/install_repos.py machine-doctor --replace`:
-it moves the job's own alert command to that script and keeps a copy of the old job in `~/.local/state/install_repos`.
+it moves the job's own alert command to that script and keeps a copy of the old job in `~/.local/state/install_repos`. It
+names the old job's other settings, which are not carried over.
 
 ## Mac apps
 

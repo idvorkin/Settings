@@ -369,6 +369,48 @@ def test_recorder_job_already_on_the_mac_stays_until_replaced(mac):
 
 
 @needs_tool
+def test_replacing_the_earlier_shared_job_moves_no_alert(mac):
+    """ig-mbp-home's case: the shared plist as it was installed before, sh first."""
+    old = SHARED.read_bytes()
+    for path in (job_file(mac), mac.home / "loaded" / LABEL):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(old)
+    result = replace_recorder(mac)
+    assert result.returncode == 0, result.stdout + result.stderr
+    first = plistlib.loads(running(mac))["ProgramArguments"][0]
+    assert Path(first).name == "Machine Doctor"
+    [kept] = (mac.home / ".local/state/install_repos").glob("*.plist")
+    assert kept.read_bytes() == old
+    assert not (mac.home / ".config/machine-doctor/alert").exists()
+    assert "Not carried over" not in result.stdout
+
+
+@needs_tool
+@pytest.mark.parametrize(
+    ("command", "lost", "alerts_found"),
+    [
+        (
+            [*with_alerts("my-alert --to me"), "--hold", "9m"],
+            "--hold, StandardOutPath",
+            True,
+        ),
+        (
+            ["/bin/sh", "-c", "/x/machine_doctor.py watch --alert-cmd my-alert"],
+            "--alert-cmd, StandardOutPath",
+            False,
+        ),
+    ],
+)
+def test_replacing_names_what_it_does_not_carry_over(mac, command, lost, alerts_found):
+    has_own_job(mac, command, KeepAlive=True, StandardOutPath="/tmp/secret.log")
+    result = replace_recorder(mac)
+    assert result.returncode == 0
+    assert f"Not carried over from it: {lost}\n" in result.stdout
+    assert ("No alert command found" not in result.stdout) == alerts_found
+    assert "secret" not in result.stdout and "9m" not in result.stdout
+
+
+@needs_tool
 def test_replacing_keeps_an_alert_script_already_there(mac):
     alert = mac.home / ".config/machine-doctor/alert"
     script(alert, "echo mine")
