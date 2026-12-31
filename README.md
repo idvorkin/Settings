@@ -21,7 +21,7 @@ Check that it has the Claude Code skills it needs, and see which apps it lacks:
 ```
 
 The lists are in `py/install_repos.py`. A Mac with `/opt/facebook` is the work Mac; home-only entries, such as
-Live Control and the `mac-driver` skill, are left off it.
+Live Control, are left off it.
 
 Installing `chop-conventions` also starts a recorder at login (`mac/launchagents/com.idvorkin.machine-doctor.plist`),
 which notes once a minute what the Mac is busy with. To read it:

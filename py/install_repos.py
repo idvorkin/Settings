@@ -78,7 +78,7 @@ SKILLS: dict[str, str] = {
     ).split()
 }
 # ...and the ones only his home machines need.
-HOME_SKILLS: dict[str, str] = {"mac-driver": "mac-driver/skill"}
+HOME_SKILLS: dict[str, str] = {}
 
 
 # Link the checkout as Alfred's preferences, backing up whatever was there.

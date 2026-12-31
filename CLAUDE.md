@@ -174,11 +174,10 @@ The repository uses these linters (configured in .pre-commit-config.yaml):
 
 ### Pull Request Workflow
 
-1. Create issue first using `gh issue create`
-2. Create branch from issue
-3. Make changes following conventions
-4. Create PR using `gh pr create`
-5. Link PR to issue
+1. Create branch from issue
+2. Make changes following conventions
+3. Create PR using `gh pr create`
+4. Link PR to issue
 
 ### Push Access
 
