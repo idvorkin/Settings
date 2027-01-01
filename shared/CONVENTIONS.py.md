@@ -22,7 +22,7 @@ When using Typer, use the latest syntax for arguments and options.
 
 ### When creating a new utility
 
-Have the header to be runnable be #!python3
+Have the header to be runnable be `#!/usr/bin/env -S uv run --script`
 Include the new utility in pyproject
 Ask user to /run chmod on it
 
@@ -121,7 +121,7 @@ Use a modern approach for environment and dependency management by leveraging th
 The script begins with:
 
 ```python
-#!uv run
+#!/usr/bin/env -S uv run --script
 ```
 
 This tells the operating system to execute the script using `uv run`, which manages dependencies and the Python environment automatically.
