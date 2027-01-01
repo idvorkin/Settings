@@ -40,7 +40,7 @@ names the old job's other settings, which are not carried over.
 
 ## Mac apps
 
-What a new Mac gets, each cloned into `~/gits/<repo>`:
+Some of what a new Mac gets, each cloned into `~/gits/<repo>` (`./py/install_repos.py list` shows all):
 
 | App                                                                   | What it is                                       | Install                                                                                 |
 | --------------------------------------------------------------------- | ------------------------------------------------ | --------------------------------------------------------------------------------------- |

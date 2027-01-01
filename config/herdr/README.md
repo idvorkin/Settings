@@ -28,7 +28,7 @@ fourth container.
 
 **An "agent" is not a container.** It is a property of a pane. When herdr detects
 a supported AI CLI running in a pane, that pane also shows up in the agent panel
-with a live status (`working` / `idle` / `unknown`). The agent panel is a
+with a live status (`working` / `blocked` / `done` / `idle` / `unknown`). The agent panel is a
 cross-cutting view over panes, not a place things live.
 
 ```
@@ -210,8 +210,7 @@ Pipe through `python3 -m json.tool` to read the output comfortably.
 
 `herdr integration install <agent>` writes hooks that let an agent report its
 session id back to herdr, which is what drives live status in the agent panel.
-Supported: `claude`, `codex`, `cursor`, `copilot`, `devin`, `droid`, `kimi`,
-`opencode`, `kilo`, `hermes`, `qodercli`, `mastracode`, `pi`, `omp`.
+`herdr integration status` lists the supported agents and which are installed.
 
-Installed here: **claude** → hooks in `~/.claude/settings.json`, which is **not** tracked in this
+The **claude** hooks go in `~/.claude/settings.json`, which is **not** tracked in this
 repo. Re-run `herdr integration install claude` on a new machine.
