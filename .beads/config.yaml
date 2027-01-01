@@ -71,4 +71,10 @@
 # - linear.api_key  → use LINEAR_API_KEY env var instead
 # - github.token    → use GITHUB_TOKEN env var instead
 
-sync.remote: "git+https://github.com/idvorkin/Settings.git"
+# This repository is public, so its beads never go to GitHub. With local-only on, `bd dolt push`, `bd dolt pull` and
+# `bd sync` do nothing. A computer that syncs beads through a private remote turns that on in its own
+# .beads/config.local.yaml, which Git ignores. Before it does, it must replace the GitHub address saved in its own
+# list (`bd dolt remote list` shows it): bd sends there, whatever sync.remote says. Use `dolt remote` in the list's
+# database folder, because `bd dolt remote add` writes the private address into this public file.
+dolt:
+  local-only: true
