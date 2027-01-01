@@ -11,7 +11,7 @@ bd update <id> --claim  # Claim work atomically
 bd close <id>         # Complete work
 ```
 
-**Beads never go to GitHub; this repository is public.** Add no GitHub address as a beads remote and commit no bead export. `dolt.local-only` in `.beads/config.yaml` makes `bd dolt push` and `bd dolt pull` do nothing. A computer that syncs beads through a private remote turns that on in its own `.beads/config.local.yaml`, which Git ignores.
+**Beads never go to GitHub; this repository is public.** Add no GitHub address as a beads remote and commit no bead export. `dolt.local-only` in `.beads/config.yaml` makes `bd dolt push` and `bd dolt pull` do nothing. Before turning sync on for a private remote, follow the comment there: a list that was ever sent to GitHub still has that address saved.
 
 ## Non-Interactive Shell Commands
 
